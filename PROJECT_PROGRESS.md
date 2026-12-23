@@ -12,7 +12,7 @@
 
 ## Phase Checklist (Blueprint Section 18)
 
-- [ ] **Phase 1 — Development environment and Shopify app setup**
+- [~] **Phase 1 — Development environment and Shopify app setup** *(scaffold & checks complete; pending Partner account link + dev store install)*
   - Running embedded Shopify app skeleton using React Router template + TypeScript, installed on dev store
 - [ ] **Phase 2 — Database and authentication foundation**
   - PostgreSQL + Prisma schema, strict `shopId` scoping, session storage, privacy webhook stubs, isolation tests
