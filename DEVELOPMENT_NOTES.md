@@ -24,5 +24,15 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Default rules seed:** Added `prisma/seed.mjs` (runs cleanly via `node prisma/seed.mjs` without needing `tsx`). Uses deterministic `id` keys for idempotent seeding of 20 system default rules (common, variant, apparel).
 - **Auth & isolation:** Added `app/services/auth.server.ts` (`upsertShop`, `requireShop`, `markShopUninstalled`) and `app/services/shop-repository.server.ts` (`createShopRepository(shopId)`). Every merchant-owned query requires a bound `shopId`; request params/body are never trusted.
 - **Compliance webhooks:** Restored `scopes = "read_products,write_products"` in `shopify.app.toml` (which had been cleared by `config:link`) and registered stub handlers for `customers/data_request`, `customers/redact`, and `shop/redact` with HMAC verification. Full deletion/compliance behavior will be completed in Phase 10.
-- **API version note:** `shopify.app.toml` updated by Shopify CLI `config:link` uses `webhooks.api_version = "2027-01"`. Keep `app/shopify.server.ts` and `shopify.app.toml` aligned as needed in Phase 3.
+- **API version note:** `shopify.app.toml` updated by Shopify CLI `config:link` had set `webhooks.api_version = "2027-01"`. Aligned before Phase 3 below.
 - **Sandbox note:** Local PostgreSQL (`localhost:5432`) is reachable outside the sandbox (`BypassSandbox: true`), which we used only for `prisma migrate dev`, `prisma db seed`, and `npm.cmd test`.
+
+## Phase 3 Prep — API Version Alignment (2026-12-23)
+
+- **Verified against official Shopify docs (`shopify.dev`):**
+  - Current **latest stable** Admin API version (as of Dec 23, 2026): **`2026-10`** (`ApiVersion.October26`), released October 1, 2026 and supported until at least October 1, 2027.
+  - `2027-01` is currently a **release candidate** (becomes stable on January 1, 2027), so we do NOT use it yet for production stability.
+- **Decision:** Standardized on **`2026-10`** (`ApiVersion.October26`) across all three configuration files:
+  - `app/shopify.server.ts`: `ApiVersion.October26` (confirmed)
+  - `.graphqlrc.ts`: `ApiVersion.October26` (confirmed)
+  - `shopify.app.toml`: updated `[webhooks].api_version` from `"2027-01"` to `"2026-10"`
