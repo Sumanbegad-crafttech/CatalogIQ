@@ -1,6 +1,9 @@
 {
   "name": "catalogiq",
   "private": true,
+  "prisma": {
+    "seed": "node prisma/seed.mjs"
+  },
   "scripts": {
     "build": "react-router build",
     "dev": "shopify app dev",

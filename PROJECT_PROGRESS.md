@@ -8,13 +8,13 @@
 - [x] Inspect machine and workspace environment
 - [x] Verify official Shopify CLI / React Router template requirements
 - [x] Create `PROJECT_PROGRESS.md` and `DEVELOPMENT_NOTES.md`
-- [ ] Place `docs/CatalogIQ_Complete_Project_Blueprint.docx` in the workspace and read it completely
+- [x] Place `docs/CatalogIQ_Complete_Project_Blueprint.docx` in the workspace and read it completely
 
 ## Phase Checklist (Blueprint Section 18)
 
-- [~] **Phase 1 — Development environment and Shopify app setup** *(scaffold & checks complete; pending Partner account link + dev store install)*
-  - Running embedded Shopify app skeleton using React Router template + TypeScript, installed on dev store
-- [ ] **Phase 2 — Database and authentication foundation**
+- [x] **Phase 1 — Development environment and Shopify app setup**
+  - Running embedded Shopify app skeleton using React Router template + TypeScript, linked in `shopify.app.toml`
+- [x] **Phase 2 — Database and authentication foundation**
   - PostgreSQL + Prisma schema, strict `shopId` scoping, session storage, privacy webhook stubs, isolation tests
 - [ ] **Phase 3 — Shopify product import and synchronization**
   - Test products CSV, GraphQL paginated + bulk import, Redis/BullMQ worker, product webhooks, idempotent sync

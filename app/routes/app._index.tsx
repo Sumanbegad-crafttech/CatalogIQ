@@ -1,11 +1,11 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
+import { requireShop } from "../services/auth.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { shop } = await requireShop(request);
 
-  return null;
+  return { shopDomain: shop.shopDomain };
 };
 
 export default function Index() {

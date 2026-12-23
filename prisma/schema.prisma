@@ -1,34 +1,419 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// CatalogIQ Prisma Schema — PostgreSQL
+// Docs: https://pris.ly/d/prisma-schema
+//
+// Every merchant-owned model carries `shopId` for strict tenant isolation.
+// Never query merchant data without scoping by an authenticated `shopId`.
 
 generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
-  provider = "sqlite"
-  url      = "file:dev.sqlite"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum IssueType {
+  ERROR
+  WARNING
+  SUGGESTION
+}
+
+enum IssueStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  EDITED_APPROVED
+  REJECTED
+  APPLIED
+  APPLY_FAILED
+}
+
+enum EvidenceStatus {
+  SUPPORTED
+  NEEDS_CONFIRMATION
+  UNSUPPORTED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  EDITED_APPROVED
+  REJECTED
+}
+
+enum UpdateStatus {
+  SUCCESS
+  FAILED
+  REVERTED
+}
+
+enum ScanStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  CANCELLED
+}
+
+enum JobType {
+  PRODUCT_IMPORT
+  CATALOG_AUDIT
+  AI_ENRICHMENT
+  BULK_UPDATE
+}
+
+enum UsageType {
+  PRODUCTS_SCANNED
+  AI_REQUEST
+  AI_FIELDS_GENERATED
+  AI_TOKENS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIAL
+  PENDING
+  CANCELLED
+  EXPIRED
+  FROZEN
+}
+
+// ---------------------------------------------------------------------------
+// Shopify Session Storage (used by @shopify/shopify-app-session-storage-prisma)
+// ---------------------------------------------------------------------------
+
 model Session {
-  id            String    @id
-  shop          String
-  state         String
-  isOnline      Boolean   @default(false)
-  scope         String?
-  expires       DateTime?
-  accessToken   String
-  userId        BigInt?
-  firstName     String?
-  lastName      String?
-  email         String?
-  accountOwner  Boolean   @default(false)
-  locale        String?
-  collaborator  Boolean?  @default(false)
-  emailVerified Boolean?  @default(false)
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+// ---------------------------------------------------------------------------
+// Core CatalogIQ Models
+// ---------------------------------------------------------------------------
+
+model Shop {
+  id                  String    @id @default(cuid())
+  shopDomain          String    @unique
+  isActive            Boolean   @default(true)
+  installedAt         DateTime  @default(now())
+  uninstalledAt       DateTime?
+  plan                String    @default("FREE")
+  catalogType         String    @default("fashion")
+  onboardingCompleted Boolean   @default(false)
+  settings            Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  products        Product[]
+  variants        ProductVariant[]
+  images          ProductImage[]
+  auditScans      AuditScan[]
+  auditIssues     AuditIssue[]
+  aiSuggestions   AiSuggestion[]
+  approvalRecords ApprovalRecord[]
+  updateHistory   UpdateHistory[]
+  attributeRules  AttributeRule[]
+  usageRecords    UsageRecord[]
+  subscription    Subscription?
+  backgroundJobs  BackgroundJob[]
+
+  @@index([isActive])
+}
+
+model Product {
+  id               String    @id @default(cuid())
+  shopId           String
+  shopifyProductId String
+  title            String
+  descriptionHtml  String?
+  descriptionText  String?
+  productType      String?
+  category         String?
+  vendor           String?
+  status           String    @default("ACTIVE")
+  handle           String?
+  tags             String[]  @default([])
+  seoTitle         String?
+  seoDescription   String?
+  metafields       Json?
+  healthScore      Float?
+  lastSyncedAt     DateTime?
+  lastScannedAt    DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  shop          Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  variants      ProductVariant[]
+  images        ProductImage[]
+  auditIssues   AuditIssue[]
+  aiSuggestions AiSuggestion[]
+  updateHistory UpdateHistory[]
+
+  @@unique([shopId, shopifyProductId])
+  @@index([shopId, status])
+  @@index([shopId, healthScore])
+  @@index([shopId, deletedAt])
+}
+
+model ProductVariant {
+  id               String   @id @default(cuid())
+  shopId           String
+  productId        String
+  shopifyVariantId String
+  title            String?
+  sku              String?
+  barcode          String?
+  price            String?
+  selectedOptions  Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, shopifyVariantId])
+  @@index([shopId, productId])
+}
+
+model ProductImage {
+  id             String   @id @default(cuid())
+  shopId         String
+  productId      String
+  shopifyImageId String
+  url            String?
+  altText        String?
+  position       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, shopifyImageId])
+  @@index([shopId, productId])
+}
+
+model AuditScan {
+  id                String     @id @default(cuid())
+  shopId            String
+  jobId             String?
+  status            ScanStatus @default(PENDING)
+  startedAt         DateTime   @default(now())
+  completedAt       DateTime?
+  totalProducts     Int        @default(0)
+  processedProducts Int        @default(0)
+  issuesFound       Int        @default(0)
+  catalogScore      Float?
+  errorSummary      String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  auditIssues AuditIssue[]
+
+  @@index([shopId, status])
+  @@index([shopId, createdAt])
+}
+
+model AuditIssue {
+  id         String      @id @default(cuid())
+  shopId     String
+  productId  String
+  scanId     String
+  fieldKey   String
+  issueType  IssueType
+  issueCode  String
+  message    String
+  whyFlagged String
+  howToFix   String
+  source     String      @default("RULE")
+  status     IssueStatus @default(OPEN)
+  createdAt  DateTime    @default(now())
+  resolvedAt DateTime?
+
+  shop    Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  scan    AuditScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, status])
+  @@index([shopId, fieldKey])
+  @@index([shopId, scanId])
+  @@index([shopId, productId, status])
+  @@index([shopId, issueCode])
+}
+
+model AiSuggestion {
+  id               String           @id @default(cuid())
+  shopId           String
+  productId        String
+  fieldKey         String
+  originalValue    String?
+  suggestedValue   String
+  explanation      String?
+  evidenceMetadata Json?
+  evidenceStatus   EvidenceStatus   @default(SUPPORTED)
+  status           SuggestionStatus @default(PENDING)
+  provider         String?
+  model            String?
+  createdAt        DateTime         @default(now())
+  reviewedAt       DateTime?
+  appliedAt        DateTime?
+  updatedAt        DateTime         @updatedAt
+
+  shop            Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product         Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  approvalRecords ApprovalRecord[]
+  updateHistory   UpdateHistory[]
+
+  @@index([shopId, status])
+  @@index([shopId, productId])
+  @@index([shopId, fieldKey])
+}
+
+model ApprovalRecord {
+  id           String           @id @default(cuid())
+  shopId       String
+  suggestionId String
+  decision     ApprovalDecision
+  editedValue  String?
+  decidedAt    DateTime         @default(now())
+  createdAt    DateTime         @default(now())
+
+  shop       Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  suggestion AiSuggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, suggestionId])
+}
+
+model UpdateHistory {
+  id            String       @id @default(cuid())
+  shopId        String
+  productId     String
+  suggestionId  String?
+  fieldKey      String
+  previousValue String?
+  newValue      String
+  status        UpdateStatus
+  errorMessage  String?
+  shopifyMeta   Json?
+  createdAt     DateTime     @default(now())
+
+  shop       Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  suggestion AiSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+
+  @@index([shopId, productId])
+  @@index([shopId, suggestionId])
+  @@index([shopId, status])
+}
+
+model AttributeRule {
+  id         String    @id
+  shopId     String?
+  category   String
+  fieldKey   String
+  ruleCode   String
+  severity   IssueType
+  weight     Float     @default(1)
+  ruleConfig Json?
+  isEnabled  Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([category, isEnabled])
+  @@index([shopId])
+  @@index([ruleCode])
+}
+
+model UsageRecord {
+  id          String    @id @default(cuid())
+  shopId      String
+  usageType   UsageType
+  quantity    Int
+  periodStart DateTime
+  periodEnd   DateTime
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, usageType, periodStart, periodEnd])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  shopId             String             @unique
+  shopifyChargeId    String?
+  plan               String             @default("FREE")
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  isTest             Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model BackgroundJob {
+  id             String    @id @default(cuid())
+  shopId         String
+  type           JobType
+  status         JobStatus @default(QUEUED)
+  queueJobId     String?
+  totalItems     Int       @default(0)
+  processedItems Int       @default(0)
+  successItems   Int       @default(0)
+  failedItems    Int       @default(0)
+  errorSummary   String?
+  payload        Json?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, status])
+  @@index([shopId, type, createdAt])
 }
