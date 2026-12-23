@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+build/
+dist/
+.react-router/
+.cache/
+.vite/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+prisma/*.db
+prisma/*.db-journal
+prisma/dev.sqlite*
+
+# Shopify CLI local config and caches
+.shopify/
+.shopify.lock
+shopify.app.*.toml
+!shopify.app.toml
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Coverage / test output
+coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
