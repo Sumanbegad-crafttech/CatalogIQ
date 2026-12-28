@@ -20,6 +20,7 @@
     "format:check": "prettier --check \"app/**/*.{ts,tsx,css}\" \"*.{ts,js,cjs,json}\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "worker": "node --experimental-strip-types jobs/worker.ts",
     "shopify": "shopify",
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",

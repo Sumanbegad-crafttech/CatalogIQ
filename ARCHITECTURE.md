@@ -14,8 +14,13 @@ Shopify Admin (Merchant Browser)
               │     ├── app/scopes_update
               │     └── Compliance stubs: customers/data_request, customers/redact, shop/redact
               └── PostgreSQL (Prisma ORM)
+                    └── Phase 3 (Active):
+                          ├── shopify.server.ts (Admin GraphQL 2026-10, pagination, bulk op, throttle retry)
+                          ├── product-sync.server.ts (transactional upserts, soft-delete)
+                          ├── queue.server.ts (JobQueue interface; in-process dev fallback)
+                          ├── jobs/product-import.job.ts (idempotent BackgroundJob runner)
+                          └── Product webhooks: products/create, products/update, products/delete
                     └── [Upcoming Phases]
-                          ├── Phase 3: Redis + BullMQ background jobs & product sync
                           ├── Phase 4: Deterministic audit & scoring engine
                           ├── Phase 6: Server-side AI provider abstraction
                           └── Phase 8: Field-specific Shopify product update service

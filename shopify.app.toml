@@ -20,6 +20,19 @@ api_version = "2026-10"
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
 
+  # Product sync webhooks (Phase 3 — HMAC verified, idempotent)
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/create"
+  topics = [ "products/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/update"
+  topics = [ "products/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/delete"
+  topics = [ "products/delete" ]
+
   # Mandatory compliance topics (Phase 2 stubs with HMAC verification; finalized in Phase 10)
   [[webhooks.subscriptions]]
   uri = "/webhooks/customers/data_request"

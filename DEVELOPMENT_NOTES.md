@@ -36,3 +36,13 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
   - `app/shopify.server.ts`: `ApiVersion.October26` (confirmed)
   - `.graphqlrc.ts`: `ApiVersion.October26` (confirmed)
   - `shopify.app.toml`: updated `[webhooks].api_version` from `"2027-01"` to `"2026-10"`
+
+## Phase 3 Notes (2026-12-28)
+
+- **GraphQL `2026-10` product fields:** Verified via `shopify.dev` that `category { id name fullName }` (`TaxonomyCategory`) replaces deprecated `productCategory`. Images use `media(first: 20)` with inline fragment `... on MediaImage { id alt image { url } }`. Variants include `selectedOptions { name value }`.
+- **Pagination vs Bulk Operations:** `BULK_IMPORT_THRESHOLD = 250`. Stores with ≤250 products use cursor-based `fetchAllProductsPaginated`; larger stores use `bulkOperationRunQuery` (`fetchAllProductsBulk`) with polling and JSONL parsing (`parseBulkProductsJsonl`).
+- **Deleted products strategy:** Soft-delete (`deletedAt = new Date()`) on both `products/delete` webhooks and full clean sync reconciliation so historical `AuditIssue` and `UpdateHistory` records stay intact.
+- **Queue fallback:** `app/services/queue.server.ts` defines a `JobQueue` interface. Because Redis is not configured yet, `getJobQueue()` uses `InProcessJobQueue` (executes asynchronously via `setImmediate` so HTTP requests never block) and logs a clear warning that jobs will not survive restarts. Setting `REDIS_URL` and `QUEUE_MODE=bullmq` prepares the swap to BullMQ.
+- **Worker script:** Added `jobs/worker.ts` and `"worker": "node --experimental-strip-types jobs/worker.ts"` in `package.json`.
+- **Job payload security:** Job payloads contain ONLY `{ jobId, shopId, type, options }` — never Shopify access tokens. The worker retrieves the Admin client server-side via `unauthenticated.admin(shop.shopDomain)`.
+- **Test data:** Added `docs/test-products.csv` (25 fashion products: 11 complete, 14 deliberately flawed) and `docs/test-products-expected-issues.md` for Phase 4 verification.

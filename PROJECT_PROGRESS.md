@@ -16,8 +16,8 @@
   - Running embedded Shopify app skeleton using React Router template + TypeScript, linked in `shopify.app.toml`
 - [x] **Phase 2 — Database and authentication foundation**
   - PostgreSQL + Prisma schema, strict `shopId` scoping, session storage, privacy webhook stubs, isolation tests
-- [ ] **Phase 3 — Shopify product import and synchronization**
-  - Test products CSV, GraphQL paginated + bulk import, Redis/BullMQ worker, product webhooks, idempotent sync
+- [x] **Phase 3 — Shopify product import and synchronization**
+  - Test products CSV, GraphQL paginated + bulk import, queue interface + in-process fallback, product webhooks, idempotent sync, minimal Sync UI
 - [ ] **Phase 4 — Audit and scoring engine**
   - Pure deterministic rules (common, variants, apparel), scoring engine, `docs/SCORING.md`, audit job & unit tests
 - [ ] **Phase 5 — Dashboard and audit UI**
