@@ -6,7 +6,6 @@ import { getCatalogReport } from "../services/reporting.server";
 import {
   EmptyState,
   JobStatusBadge,
-  PageHelpSection,
   StatTile,
   UpdateStatusBadge,
   formatFieldLabel,
@@ -92,34 +91,12 @@ export default function ReportsPage() {
         Fix issues
       </s-button>
 
-      <s-section heading="Catalog health">
-        <div className="ciq-stat-grid--4">
+      <s-section heading="Summary">
+        <div className="ciq-stat-grid--5">
           <StatTile label="Products scanned" value={report.productsScanned} />
           <StatTile label="Issues found" value={report.issuesFoundTotal} />
           <StatTile label="Issues fixed" value={report.issuesResolved} />
           <StatTile label="Still open" value={report.openIssues} />
-        </div>
-      </s-section>
-
-      <s-section heading="AI work">
-        <div className="ciq-stat-grid--4">
-          <StatTile label="AI drafts created" value={report.suggestionsGenerated} />
-          <StatTile label="Approved" value={report.suggestionsApproved} />
-          <StatTile label="Rejected" value={report.suggestionsRejected} />
-          <StatTile label="Applied to Shopify" value={report.suggestionsApplied} />
-        </div>
-      </s-section>
-
-      <s-section heading="Score">
-        <div className="ciq-stat-grid--3">
-          <StatTile
-            label="First scan score"
-            value={report.scoreBefore !== null ? `${report.scoreBefore}` : "—"}
-          />
-          <StatTile
-            label="Latest score"
-            value={report.scoreAfter !== null ? `${report.scoreAfter}` : "—"}
-          />
           <StatTile
             label="Score change"
             value={
@@ -270,13 +247,6 @@ export default function ReportsPage() {
           </div>
         )}
       </s-section>
-
-      <PageHelpSection
-        items={[
-          "Scan your catalog again after fixing issues to see your updated score on the chart.",
-          "Every applied change is logged under Shopify update history.",
-        ]}
-      />
     </s-page>
   );
 }

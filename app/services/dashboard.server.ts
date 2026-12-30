@@ -180,36 +180,29 @@ export async function getFilteredProducts(
     };
   }
 
-  const [totalCount, products] = await Promise.all([
-    db.product.count({ where }),
-    db.product.findMany({
-      where,
-      orderBy: [{ healthScore: "asc" }, { updatedAt: "desc" }],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        auditIssues: {
-          where: { status: "OPEN" },
-          select: {
-            id: true,
-            issueType: true,
-            issueCode: true,
-            fieldKey: true,
-            message: true,
-            whyFlagged: true,
-          },
-        },
-        _count: {
-          select: { variants: true, images: true },
+  const matchingProducts = await db.product.findMany({
+    where,
+    include: {
+      auditIssues: {
+        where: { status: "OPEN" },
+        select: {
+          id: true,
+          issueType: true,
+          issueCode: true,
+          fieldKey: true,
+          message: true,
+          whyFlagged: true,
         },
       },
-    }),
-  ]);
+      _count: {
+        select: { variants: true, images: true },
+      },
+    },
+  });
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-
-  return {
-    products: products.map((p) => {
+  // Sort by errors DESC, then warnings DESC, then lowest healthScore first
+  const sorted = matchingProducts
+    .map((p) => {
       const errorCount = p.auditIssues.filter(
         (i) => i.issueType === "ERROR",
       ).length;
@@ -219,7 +212,23 @@ export async function getFilteredProducts(
       const suggestionCount = p.auditIssues.filter(
         (i) => i.issueType === "SUGGESTION",
       ).length;
+      return { p, errorCount, warningCount, suggestionCount };
+    })
+    .sort((a, b) => {
+      if (b.errorCount !== a.errorCount) return b.errorCount - a.errorCount;
+      if (b.warningCount !== a.warningCount) return b.warningCount - a.warningCount;
+      const scoreA = a.p.healthScore ?? Number.POSITIVE_INFINITY;
+      const scoreB = b.p.healthScore ?? Number.POSITIVE_INFINITY;
+      if (scoreA !== scoreB) return scoreA - scoreB;
+      return b.p.updatedAt.getTime() - a.p.updatedAt.getTime();
+    });
 
+  const totalCount = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const paged = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+  return {
+    products: paged.map(({ p, errorCount, warningCount, suggestionCount }) => {
       return {
         id: p.id,
         shopifyProductId: p.shopifyProductId,

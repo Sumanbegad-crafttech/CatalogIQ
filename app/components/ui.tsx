@@ -410,21 +410,3 @@ export function ConfirmModal({
     </div>
   );
 }
-
-export function PageHelpSection({
-  title = "Need help?",
-  items,
-}: {
-  title?: string;
-  items: string[];
-}) {
-  return (
-    <s-section heading={title}>
-      <s-unordered-list>
-        {items.map((item, idx) => (
-          <s-list-item key={idx}>{item}</s-list-item>
-        ))}
-      </s-unordered-list>
-    </s-section>
-  );
-}

@@ -14,7 +14,6 @@ import {
   ConfirmModal,
   EmptyState,
   IssueRow,
-  PageHelpSection,
   ScoreGauge,
   formatFieldLabel,
 } from "../components/ui";
@@ -366,6 +365,10 @@ export default function ProductDetailPage() {
               {product.resolvedIssues.length} of {totalIssuesEver}
             </strong>{" "}
             issue{totalIssuesEver === 1 ? "" : "s"} fixed
+            <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)", marginTop: "var(--ciq-space-1)" }}>
+              {product.productType ?? "No type"} · {product.variantCount} variant(s) · {product.imageCount} photo(s) ·{" "}
+              {product.tags.length > 0 ? product.tags.join(", ") : "No tags"}
+            </div>
           </div>
         </div>
       </s-section>
@@ -519,34 +522,6 @@ export default function ProductDetailPage() {
           </s-unordered-list>
         </s-section>
       )}
-
-      <s-section slot="aside" heading="Product snapshot">
-        <s-paragraph>
-          <strong>Category:</strong> {product.category ?? "Missing"}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Type:</strong> {product.productType ?? "Missing"}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Brand:</strong> {product.vendor ?? "—"}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Variants / Photos:</strong> {product.variantCount} /{" "}
-          {product.imageCount}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Tags:</strong>{" "}
-          {product.tags.length > 0 ? product.tags.join(", ") : "None"}
-        </s-paragraph>
-      </s-section>
-
-      <PageHelpSection
-        items={[
-          "Use Fix all with AI to draft suggestions for all text issues on this product at once.",
-          "Unknown facts (like material or fit) require manual confirmation so AI never guesses.",
-          "Use Previous / Next product to move through your catalog without going back to the list.",
-        ]}
-      />
     </s-page>
   );
 }

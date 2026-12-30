@@ -16,7 +16,6 @@ import { enqueueCatalogAudit } from "../../jobs/audit.job";
 import {
   EmptyState,
   JobStatusBadge,
-  PageHelpSection,
   ScoreGauge,
   StatTile,
   formatJobType,
@@ -158,9 +157,7 @@ export default function HomePage() {
     checklistDismissed,
     metrics,
     suggestionCounts,
-    scanHistory,
     recentProducts,
-    recentJobs,
     latestJob,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
@@ -498,11 +495,10 @@ export default function HomePage() {
                 <strong>{metrics.totalProducts}</strong> products store-ready
               </div>
             </div>
-            <div className="ciq-stat-grid--4">
+            <div className="ciq-stat-grid--3">
               <StatTile label="Products imported" value={metrics.totalProducts} />
               <StatTile label="Products with issues" value={metrics.productsWithIssues} />
               <StatTile label="Open issues" value={metrics.openIssues} />
-              <StatTile label="Waiting for review" value={suggestionCounts.pending} />
             </div>
           </div>
         )}
@@ -515,123 +511,78 @@ export default function HomePage() {
             message="No scanned products yet. Import your products and run your first scan."
           />
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr
-                  style={{
-                    textAlign: "left",
-                    borderBottom: "1px solid var(--ciq-border)",
-                    fontSize: "var(--ciq-text-xs)",
-                    color: "var(--ciq-text-muted)",
-                  }}
-                >
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>
-                    Product
-                  </th>
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>
-                    Product data score
-                  </th>
-                  <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentProducts.map((p, idx) => {
-                  const summary = formatScoreSummary(p.healthScore, p.openIssues);
-                  return (
-                    <tr
-                      key={p.id}
-                      style={{
-                        borderBottom:
-                          idx === recentProducts.length - 1
-                            ? "none"
-                            : "1px solid var(--ciq-border)",
-                      }}
-                    >
-                      <td
+          <>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr
+                    style={{
+                      textAlign: "left",
+                      borderBottom: "1px solid var(--ciq-border)",
+                      fontSize: "var(--ciq-text-xs)",
+                      color: "var(--ciq-text-muted)",
+                    }}
+                  >
+                    <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>
+                      Product
+                    </th>
+                    <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>
+                      Product data score
+                    </th>
+                    <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentProducts.slice(0, 5).map((p, idx, arr) => {
+                    const summary = formatScoreSummary(p.healthScore, p.openIssues);
+                    return (
+                      <tr
+                        key={p.id}
                         style={{
-                          padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0",
-                          color: "var(--ciq-text)",
-                          fontWeight: 500,
+                          borderBottom:
+                            idx === arr.length - 1
+                              ? "none"
+                              : "1px solid var(--ciq-border)",
                         }}
                       >
-                        {p.title}
-                      </td>
-                      <td
-                        style={{
-                          padding: "var(--ciq-space-3)",
-                          color: summary.bandColorVar,
-                          fontSize: "var(--ciq-text-sm)",
-                        }}
-                      >
-                        {p.healthScore !== null ? `${p.healthScore} · ` : ""}
-                        {summary.label} ({summary.detail})
-                      </td>
-                      <td style={{ padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)" }}>
-                        <s-link href={`/app/products/${p.id}`}>
-                          {p.openIssues > 0 ? "Fix issues" : "View"}
-                        </s-link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td
+                          style={{
+                            padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0",
+                            color: "var(--ciq-text)",
+                            fontWeight: 500,
+                          }}
+                        >
+                          {p.title}
+                        </td>
+                        <td
+                          style={{
+                            padding: "var(--ciq-space-3)",
+                            color: summary.bandColorVar,
+                            fontSize: "var(--ciq-text-sm)",
+                          }}
+                        >
+                          {p.healthScore !== null ? `${p.healthScore} · ` : ""}
+                          {summary.label} ({summary.detail})
+                        </td>
+                        <td style={{ padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)" }}>
+                          <s-link href={`/app/products/${p.id}`}>
+                            {p.openIssues > 0 ? "Fix issues" : "View"}
+                          </s-link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ marginTop: "var(--ciq-space-3)" }}>
+              <s-link href="/app/products">View all products</s-link>
+            </div>
+          </>
         )}
       </s-section>
-
-      <s-section slot="aside" heading="Quick links">
-        <div className="ciq-compact-list">
-          <div className="ciq-compact-row">
-            <s-link href="/app/products?filter=missing_descriptions">
-              Missing descriptions
-            </s-link>
-          </div>
-          <div className="ciq-compact-row">
-            <s-link href="/app/products?filter=missing_seo">
-              Missing search info
-            </s-link>
-          </div>
-          <div className="ciq-compact-row">
-            <s-link href="/app/products?filter=variant_inconsistencies">
-              Size or color mismatches
-            </s-link>
-          </div>
-          <div className="ciq-compact-row">
-            <s-link href="/app/suggestions?tab=pending">
-              Review AI drafts ({suggestionCounts.pending})
-            </s-link>
-          </div>
-        </div>
-      </s-section>
-
-      <s-section slot="aside" heading="Recent activity">
-        {recentJobs.length === 0 && scanHistory.length === 0 ? (
-          <p style={{ margin: 0, fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-muted)" }}>
-            No activity yet.
-          </p>
-        ) : (
-          <div className="ciq-compact-list">
-            {recentJobs.slice(0, 5).map((j) => (
-              <div key={j.id} className="ciq-compact-row">
-                <span>{formatJobType(j.type)}</span>
-                <JobStatusBadge status={j.status} />
-              </div>
-            ))}
-          </div>
-        )}
-      </s-section>
-
-      <PageHelpSection
-        items={[
-          "CatalogIQ never changes your live Shopify products without your approval.",
-          "Fix issues one product at a time, or use Bulk Optimization for many products.",
-          "Visit Settings anytime to check your plan usage or read the FAQ.",
-        ]}
-      />
     </s-page>
   );
 }

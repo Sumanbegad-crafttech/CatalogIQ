@@ -29,7 +29,6 @@ import { SuggestionStatusBadge } from "../components/SuggestionStatusBadge";
 import {
   ConfirmModal,
   EmptyState,
-  PageHelpSection,
   formatFieldLabel,
 } from "../components/ui";
 
@@ -1023,14 +1022,6 @@ export default function SuggestionsReviewPage() {
           </div>
         )}
       </s-section>
-
-      <PageHelpSection
-        items={[
-          "Nothing in Pending review changes your store until you Approve and Apply it.",
-          "Edit & Approve lets you tweak the wording — your edited text always wins over the AI draft.",
-          "Rejected suggestions stay safe in the Rejected tab and can be restored to Pending review anytime.",
-        ]}
-      />
     </s-page>
   );
 }

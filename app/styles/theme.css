@@ -184,25 +184,6 @@ textarea:focus-visible {
   background: var(--ciq-surface-subdued);
 }
 
-.ciq-hero-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ciq-space-4);
-  background: var(--ciq-surface);
-  border: 1px solid var(--ciq-border);
-  border-left: 3px solid var(--ciq-accent);
-  border-radius: var(--ciq-radius-md);
-  padding: var(--ciq-space-4) var(--ciq-space-6);
-}
-
-.ciq-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
-  gap: var(--ciq-space-3);
-}
-
 .ciq-stat-tile {
   background: var(--ciq-surface);
   border: 1px solid var(--ciq-border);
@@ -450,6 +431,18 @@ textarea:focus-visible {
   gap: var(--ciq-space-3);
 }
 
+.ciq-stat-grid--5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--ciq-space-3);
+}
+
+@media (max-width: 780px) {
+  .ciq-stat-grid--5 {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
   .ciq-stat-grid--4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -464,6 +457,49 @@ textarea:focus-visible {
   .ciq-stat-grid--3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Quiet app footer with single Help toggle */
+.ciq-app-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ciq-space-2);
+  margin-top: var(--ciq-space-6);
+  padding: var(--ciq-space-3) var(--ciq-space-4);
+  font-size: var(--ciq-text-xs);
+  color: var(--ciq-text-muted);
+}
+
+.ciq-help-toggle {
+  background: transparent;
+  border: none;
+  padding: var(--ciq-space-1) var(--ciq-space-2);
+  color: var(--ciq-text-muted);
+  font-size: var(--ciq-text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ciq-help-toggle:hover {
+  color: var(--ciq-text);
+}
+
+.ciq-help-popover {
+  display: flex;
+  gap: var(--ciq-space-4);
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--ciq-space-2) var(--ciq-space-4);
+  border-radius: var(--ciq-radius-sm);
+  border: 1px solid var(--ciq-border);
+  background: var(--ciq-surface);
+  color: var(--ciq-text-secondary);
+}
+
+.ciq-help-popover a {
+  color: var(--ciq-text);
+  font-weight: 500;
 }
 
 /* Compact bulletless aside lists */

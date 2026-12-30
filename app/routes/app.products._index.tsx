@@ -20,7 +20,6 @@ import {
 } from "../services/issue-fix.server";
 import {
   EmptyState,
-  PageHelpSection,
   SeverityBadge,
   SkeletonLines,
   formatScoreSummary,
@@ -38,13 +37,6 @@ const FILTER_CHIPS: Array<{ id: IssueFilterPreset; label: string }> = [
   { id: "missing_seo", label: "Missing search info" },
   { id: "variant_inconsistencies", label: "Size / color mismatch" },
   { id: "image_issues", label: "Image issues" },
-];
-
-const SEVERITY_CHIPS: Array<{ id: IssueType | "ALL"; label: string }> = [
-  { id: "ALL", label: "All severities" },
-  { id: "ERROR", label: "Errors" },
-  { id: "WARNING", label: "Warnings" },
-  { id: "SUGGESTION", label: "Suggestions" },
 ];
 
 const VALID_FILTERS = FILTER_CHIPS.map((c) => c.id);
@@ -214,63 +206,29 @@ export default function ProductsAndIssuesPage() {
           <div
             style={{
               display: "flex",
-              flexDirection: "column",
               gap: "var(--ciq-space-2)",
+              flexWrap: "wrap",
+              alignItems: "center",
               paddingTop: "var(--ciq-space-3)",
             }}
           >
-            <div style={{ display: "flex", gap: "var(--ciq-space-2)", flexWrap: "wrap" }}>
-              {FILTER_CHIPS.map((chip) => {
-                const active = filter === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => applyParams({ filter: chip.id, page: "1" })}
-                    className={`ciq-chip${active ? " ciq-chip--active" : ""}`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "var(--ciq-space-2)",
-                flexWrap: "wrap",
-                alignItems: "center",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "var(--ciq-text-xs)",
-                  color: "var(--ciq-text-muted)",
-                  marginRight: "var(--ciq-space-1)",
-                }}
-              >
-                Severity:
-              </span>
-              {SEVERITY_CHIPS.map((chip) => {
-                const active = severity === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => applyParams({ severity: chip.id, page: "1" })}
-                    className={`ciq-chip${active ? " ciq-chip--active" : ""}`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-              {(search || filter !== "all" || severity !== "ALL") && (
-                <s-link href="/app/products">Clear filters</s-link>
-              )}
-            </div>
+            {FILTER_CHIPS.map((chip) => {
+              const active = filter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyParams({ filter: chip.id, page: "1" })}
+                  className={`ciq-chip${active ? " ciq-chip--active" : ""}`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+            {(search || filter !== "all" || severity !== "ALL") && (
+              <s-link href="/app/products">Clear filters</s-link>
+            )}
           </div>
         )}
       </s-section>
@@ -490,14 +448,6 @@ export default function ProductsAndIssuesPage() {
           )}
         </s-section>
       )}
-
-      <PageHelpSection
-        items={[
-          "Click any issue badge on a row to quick-fix it right here without leaving the list.",
-          "Switch to Group by issue type to fix the same gap across many products in bulk.",
-          "Click Fix issues to open the full product Fix panel with every issue grouped by severity.",
-        ]}
-      />
     </s-page>
   );
 }

@@ -19,7 +19,6 @@ import {
   ConfirmModal,
   EmptyState,
   JobStatusBadge,
-  PageHelpSection,
   UpdateStatusBadge,
   formatFieldLabel,
   formatJobType,
@@ -35,6 +34,7 @@ interface JobSnapshot {
   successItems: number;
   failedItems: number;
   errorSummary: string | null;
+  createdAt?: string;
 }
 
 const PAGE_SIZE = 15;
@@ -130,6 +130,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           successItems: recentJobs[0].successItems,
           failedItems: recentJobs[0].failedItems,
           errorSummary: recentJobs[0].errorSummary,
+          createdAt: recentJobs[0].createdAt.toISOString(),
         }
       : null,
   };
@@ -310,6 +311,15 @@ export default function BulkOptimizationPage() {
     selectedItemsForConfirm.map((i) => i.productId),
   ).size;
 
+  const latestBatchResults =
+    activeJob?.type === "BULK_UPDATE" && activeJob.createdAt
+      ? recentHistory.filter(
+          (h) =>
+            new Date(h.createdAt).getTime() >=
+            new Date(activeJob.createdAt!).getTime() - 1000,
+        )
+      : [];
+
   return (
     <s-page heading="Bulk Optimization">
       {confirmApplyOpen && (
@@ -400,6 +410,29 @@ export default function BulkOptimizationPage() {
               >
                 Dismiss
               </s-button>
+            </div>
+          )}
+          {latestBatchResults.length > 0 && (
+            <div className="ciq-divider-list" style={{ marginTop: "var(--ciq-space-3)" }}>
+              {latestBatchResults.map((h) => (
+                <div key={h.id} className="ciq-compact-row">
+                  <span>
+                    <strong>{h.productTitle}</strong> · {formatFieldLabel(h.fieldKey)}
+                    {h.errorMessage && (
+                      <span
+                        style={{
+                          color: "var(--ciq-critical)",
+                          marginLeft: "var(--ciq-space-2)",
+                          fontSize: "var(--ciq-text-xs)",
+                        }}
+                      >
+                        {h.errorMessage}
+                      </span>
+                    )}
+                  </span>
+                  <UpdateStatusBadge status={h.status} />
+                </div>
+              ))}
             </div>
           )}
         </s-section>
@@ -553,78 +586,9 @@ export default function BulkOptimizationPage() {
         )}
       </s-section>
 
-      <s-section heading="Recent update results">
-        {recentHistory.length === 0 ? (
-          <EmptyState
-            icon="info"
-            message="No Shopify updates recorded yet."
-          />
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr
-                  style={{
-                    textAlign: "left",
-                    borderBottom: "1px solid var(--ciq-border)",
-                    fontSize: "var(--ciq-text-xs)",
-                    color: "var(--ciq-text-muted)",
-                  }}
-                >
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>Date</th>
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Product</th>
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Field</th>
-                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Status</th>
-                  <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentHistory.map((h, idx) => (
-                  <tr
-                    key={h.id}
-                    style={{
-                      borderBottom:
-                        idx === recentHistory.length - 1
-                          ? "none"
-                          : "1px solid var(--ciq-border)",
-                    }}
-                  >
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0", fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
-                      {new Date(h.createdAt).toLocaleString()}
-                    </td>
-                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text)", fontWeight: 500 }}>
-                      {h.productTitle}
-                    </td>
-                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text-secondary)" }}>
-                      {formatFieldLabel(h.fieldKey)}
-                    </td>
-                    <td style={{ padding: "var(--ciq-space-3)" }}>
-                      <UpdateStatusBadge status={h.status} />
-                    </td>
-                    <td
-                      style={{
-                        padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)",
-                        fontSize: "var(--ciq-text-xs)",
-                        color: h.errorMessage ? "var(--ciq-critical)" : "var(--ciq-text-muted)",
-                      }}
-                    >
-                      {h.errorMessage ?? "Updated successfully"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </s-section>
-
-      <PageHelpSection
-        items={[
-          "Step 1 only creates drafts — nothing is written to Shopify yet.",
-          "Step 2 always shows a confirmation preview before pushing approved changes.",
-          "If a batch is running, you can leave this page and we will keep working.",
-        ]}
-      />
+      <div style={{ marginTop: "var(--ciq-space-3)", fontSize: "var(--ciq-text-sm)" }}>
+        <s-link href="/app/reports">View full update history in Reports</s-link>
+      </div>
     </s-page>
   );
 }

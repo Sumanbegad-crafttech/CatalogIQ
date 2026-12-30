@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
@@ -8,12 +9,22 @@ import { requireShop } from "../services/auth.server";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireShop(request);
 
-  // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+  return {
+    // eslint-disable-next-line no-undef
+    apiKey: process.env.SHOPIFY_API_KEY || "",
+    // eslint-disable-next-line no-undef
+    supportEmail: process.env.SUPPORT_EMAIL || "support@catalogiq.app",
+    // eslint-disable-next-line no-undef
+    privacyPolicyUrl:
+      // eslint-disable-next-line no-undef
+      process.env.PRIVACY_POLICY_URL || "https://catalogiq.app/privacy",
+  };
 };
 
 export default function App() {
-  const { apiKey } = useLoaderData<typeof loader>();
+  const { apiKey, supportEmail, privacyPolicyUrl } =
+    useLoaderData<typeof loader>();
+  const [helpOpen, setHelpOpen] = useState(false);
 
   return (
     <AppProvider apiKey={apiKey}>
@@ -27,6 +38,33 @@ export default function App() {
       </s-app-nav>
       <div className="ciq-page-wrap">
         <Outlet />
+        <footer className="ciq-app-footer">
+          <button
+            type="button"
+            className="ciq-help-toggle"
+            aria-expanded={helpOpen}
+            onClick={() => setHelpOpen((prev) => !prev)}
+          >
+            Help
+          </button>
+          {helpOpen && (
+            <div className="ciq-help-popover">
+              <span>
+                Support:{" "}
+                <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+              </span>
+              <span>
+                <a
+                  href={privacyPolicyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Privacy policy
+                </a>
+              </span>
+            </div>
+          )}
+        </footer>
       </div>
     </AppProvider>
   );

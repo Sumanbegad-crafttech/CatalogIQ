@@ -19,7 +19,6 @@ import {
 import {
   ConfirmModal,
   JobStatusBadge,
-  PageHelpSection,
 } from "../components/ui";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -326,15 +325,6 @@ export default function SettingsPage() {
           })}
         </div>
       </s-section>
-
-      <PageHelpSection
-        title="Help &amp; FAQ"
-        items={[
-          "Will AI ever change my live products automatically? No — every draft waits for your approval and confirmation.",
-          "Does the product data score guarantee rankings or sales? No — it measures how complete your product details are.",
-          "What happens if I uninstall CatalogIQ? Sessions are removed right away and store data is deleted following Shopify privacy rules.",
-        ]}
-      />
     </s-page>
   );
 }
