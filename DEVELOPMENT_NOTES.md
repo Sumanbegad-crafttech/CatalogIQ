@@ -71,3 +71,4 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Evidence & unsupported-claim guard:** Non-null attributes must cite a valid evidence source. Post-check (`detectUnsupportedClaims`) flags unknown materials, percentages, certifications, or measurements and sets `evidenceStatus = "NEEDS_CONFIRMATION"`.
 - **Usage tracking:** Writes `UsageRecord` rows (`AI_REQUEST`, `AI_FIELDS_GENERATED`, `AI_TOKENS`) and runs through `checkAiUsageAllowance` hook (Phase 9 enforces plan limits).
 - **Prompt docs:** Exact prompt templates documented in `docs/AI_PROMPTS.md`.
+- **Gemini model update (2026-12-30):** Google retired `gemini-2.5-flash` for new users (HTTP 404). Updated default model in `.env`, `.env.example`, and `app/services/ai-provider.server.ts` to `gemini-3.5-flash-lite`. Also added sanitized provider error messages in `GeminiProvider` and surfaced AI job errors directly on `app/routes/app.products.$id.tsx`.

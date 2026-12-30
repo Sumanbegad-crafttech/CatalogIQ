@@ -4,7 +4,7 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData, useRevalidator } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import db from "../db.server";
 import { requireShop } from "../services/auth.server";
@@ -125,6 +125,10 @@ export default function ProductDetailPage() {
   const { product, adminUrl } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const revalidator = useRevalidator();
+  const [aiJobStatus, setAiJobStatus] = useState<{
+    status: string;
+    errorSummary: string | null;
+  } | null>(null);
 
   useEffect(() => {
     const data = fetcher.data as { ok?: boolean; jobId?: string } | undefined;
@@ -134,7 +138,11 @@ export default function ProductDetailPage() {
       try {
         const res = await fetch(`/app/jobs/${data.jobId}`);
         if (!res.ok) return;
-        const job = (await res.json()) as { status: string };
+        const job = (await res.json()) as {
+          status: string;
+          errorSummary: string | null;
+        };
+        setAiJobStatus({ status: job.status, errorSummary: job.errorSummary });
         if (job.status !== "QUEUED" && job.status !== "RUNNING") {
           clearInterval(timer);
           revalidator.revalidate();
@@ -187,6 +195,18 @@ export default function ProductDetailPage() {
       </s-section>
 
       <s-section heading={`Pending AI Suggestions (${product.pendingSuggestions.length})`}>
+        {aiJobStatus?.errorSummary && (
+          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+            <s-paragraph>
+              <strong>AI Generation Failed ({aiJobStatus.status}):</strong>{" "}
+              {aiJobStatus.errorSummary}
+            </s-paragraph>
+          </s-box>
+        )}
+        {aiJobStatus &&
+          (aiJobStatus.status === "QUEUED" || aiJobStatus.status === "RUNNING") && (
+            <s-paragraph>Generating AI suggestions...</s-paragraph>
+          )}
         {product.pendingSuggestions.length === 0 ? (
           <s-paragraph>
             No pending suggestions yet. Click{" "}

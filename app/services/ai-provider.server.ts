@@ -78,7 +78,7 @@ export class GeminiProvider implements AIProvider {
 
   constructor(options: GeminiProviderOptions) {
     this.apiKey = options.apiKey.trim();
-    this.model = options.model?.trim() || "gemini-2.5-flash";
+    this.model = options.model?.trim() || "gemini-3.5-flash-lite";
     this.maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.baseBackoffMs = options.baseBackoffMs ?? DEFAULT_BACKOFF_MS;
     this.fetchFn = options.fetchFn ?? fetch;
@@ -153,6 +153,18 @@ export class GeminiProvider implements AIProvider {
 
         if (!res.ok) {
           const text = await res.text().catch(() => "");
+          let providerMessage = "";
+          try {
+            const errJson = JSON.parse(text) as { error?: { message?: string } };
+            providerMessage = errJson.error?.message?.slice(0, 200) ?? "";
+          } catch {
+            providerMessage = text.slice(0, 150);
+          }
+          // Redact anything resembling an API key
+          if (this.apiKey && providerMessage.includes(this.apiKey)) {
+            providerMessage = providerMessage.replaceAll(this.apiKey, "[REDACTED]");
+          }
+
           if (text.toLowerCase().includes("token")) {
             throw new AIProviderError(
               "TOKEN_LIMIT",
@@ -162,7 +174,7 @@ export class GeminiProvider implements AIProvider {
           }
           throw new AIProviderError(
             "PROVIDER_ERROR",
-            `AI provider returned HTTP ${res.status}.`,
+            `AI provider returned HTTP ${res.status}${providerMessage ? `: ${providerMessage}` : "."}`,
             { retryable: res.status >= 500, statusCode: res.status },
           );
         }
