@@ -385,7 +385,7 @@ export default function ProductsAndIssuesPage() {
                               </div>
                             </td>
                             <td style={{ padding: "10px 8px" }}>
-                              <div style={{ fontWeight: 600, color: summary.color }}>
+                              <div style={{ fontWeight: 600, color: summary.bandColorVar }}>
                                 {product.healthScore !== null
                                   ? `${product.healthScore} · ${summary.label}`
                                   : summary.label}

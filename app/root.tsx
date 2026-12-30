@@ -1,4 +1,10 @@
+import type { LinksFunction } from "react-router";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import themeStyles from "./styles/theme.css?url";
+
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: themeStyles },
+];
 
 export default function App() {
   return (
@@ -13,13 +19,6 @@ export default function App() {
         />
         <Meta />
         <Links />
-        <style>{`
-          *, *::before, *::after { box-sizing: border-box; }
-          button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-            outline: 2px solid #005bd3;
-            outline-offset: 2px;
-          }
-        `}</style>
       </head>
       <body>
         <Outlet />

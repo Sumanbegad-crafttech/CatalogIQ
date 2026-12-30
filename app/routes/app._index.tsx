@@ -531,7 +531,7 @@ export default function HomePage() {
                   return (
                     <tr key={p.id} style={{ borderBottom: "1px solid #eee" }}>
                       <td style={{ padding: "8px" }}>{p.title}</td>
-                      <td style={{ padding: "8px", color: summary.color, fontSize: "13px" }}>
+                      <td style={{ padding: "8px", color: summary.bandColorVar, fontSize: "13px" }}>
                         {p.healthScore !== null ? `${p.healthScore} · ` : ""}
                         {summary.label} ({summary.detail})
                       </td>

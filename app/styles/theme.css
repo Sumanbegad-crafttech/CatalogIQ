@@ -1,0 +1,398 @@
+/* ==========================================================================
+   CatalogIQ Visual Design System Tokens (Single Source of Truth)
+   Calm, clean, trustworthy — native inside Shopify Admin.
+   Note: Shopify does not expose a public runtime Admin dark-mode signal to
+   cross-origin embedded iframes. Default tokens match Shopify Admin Light;
+   [data-ciq-theme="dark"] provides the complete WCAG AA dark token set.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Spacing scale (4 / 8 / 12 / 16 / 24 / 32) */
+  --ciq-space-1: 4px;
+  --ciq-space-2: 8px;
+  --ciq-space-3: 12px;
+  --ciq-space-4: 16px;
+  --ciq-space-6: 24px;
+  --ciq-space-8: 32px;
+
+  /* Radius & layout */
+  --ciq-radius-sm: 6px;
+  --ciq-radius-md: 10px;
+  --ciq-radius-pill: 999px;
+  --ciq-max-width: 1080px;
+
+  /* Typography */
+  --ciq-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ciq-text-xs: 12px;
+  --ciq-text-sm: 13px;
+  --ciq-text-base: 14px;
+  --ciq-text-lg: 16px;
+  --ciq-text-kpi: 28px;
+
+  /* Motion */
+  --ciq-transition: 160ms ease;
+
+  /* Neutral base (aligned to Shopify Admin light surfaces) */
+  --ciq-surface: #ffffff;
+  --ciq-surface-subdued: #f7f7f7;
+  --ciq-surface-hover: #f1f1f1;
+  --ciq-border: #e3e3e3;
+  --ciq-border-strong: #c9cccf;
+  --ciq-text: #1a1a1a;
+  --ciq-text-secondary: #4a4a4a;
+  --ciq-text-muted: #616161;
+
+  /* Single Accent (Shopify primary interactive / focus) */
+  --ciq-accent: #303030;
+  --ciq-accent-hover: #1a1a1a;
+  --ciq-accent-contrast: #ffffff;
+  --ciq-accent-soft: #f1f1f1;
+  --ciq-focus-ring: #005bd3;
+
+  /* Semantic status colors (status meaning only — never decorative) */
+  --ciq-critical: #8e1f0b;
+  --ciq-critical-bg: #fee9e8;
+  --ciq-warning: #5e4200;
+  --ciq-warning-bg: #fff1e3;
+  --ciq-success: #0c5132;
+  --ciq-success-bg: #cdfee1;
+  --ciq-info: #003a5a;
+  --ciq-info-bg: #e0f0ff;
+
+  /* Score bands (derived strictly from semantic tokens) */
+  --ciq-score-good: var(--ciq-success);
+  --ciq-score-warn: var(--ciq-warning);
+  --ciq-score-poor: var(--ciq-critical);
+  --ciq-score-track: var(--ciq-border);
+
+  /* Subtle elevation (modals only) */
+  --ciq-shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --ciq-backdrop: rgba(0, 0, 0, 0.42);
+}
+
+[data-ciq-theme="dark"] {
+  color-scheme: dark;
+
+  --ciq-surface: #1f2023;
+  --ciq-surface-subdued: #2a2b2f;
+  --ciq-surface-hover: #323338;
+  --ciq-border: #3a3b40;
+  --ciq-border-strong: #52545b;
+  --ciq-text: #f3f4f6;
+  --ciq-text-secondary: #d1d5db;
+  --ciq-text-muted: #a1a1aa;
+
+  --ciq-accent: #e4e4e7;
+  --ciq-accent-hover: #ffffff;
+  --ciq-accent-contrast: #18181b;
+  --ciq-accent-soft: #2e3035;
+  --ciq-focus-ring: #6cb4ff;
+
+  --ciq-critical: #ff9c94;
+  --ciq-critical-bg: #441816;
+  --ciq-warning: #ffd27d;
+  --ciq-warning-bg: #3d2c0b;
+  --ciq-success: #7ee2a8;
+  --ciq-success-bg: #103524;
+  --ciq-info: #8fd3ff;
+  --ciq-info-bg: #0f2e45;
+
+  --ciq-shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --ciq-backdrop: rgba(0, 0, 0, 0.65);
+}
+
+/* Base & accessible focus ring */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ciq-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Unified Badges (consistent 22px height, pill radius) */
+.ciq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ciq-space-1);
+  height: 22px;
+  padding: 0 var(--ciq-space-2);
+  border-radius: var(--ciq-radius-pill);
+  font-size: var(--ciq-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ciq-badge--critical {
+  background: var(--ciq-critical-bg);
+  color: var(--ciq-critical);
+}
+
+.ciq-badge--warning {
+  background: var(--ciq-warning-bg);
+  color: var(--ciq-warning);
+}
+
+.ciq-badge--success {
+  background: var(--ciq-success-bg);
+  color: var(--ciq-success);
+}
+
+.ciq-badge--info {
+  background: var(--ciq-info-bg);
+  color: var(--ciq-info);
+}
+
+.ciq-badge--neutral {
+  background: var(--ciq-surface-subdued);
+  color: var(--ciq-text-secondary);
+}
+
+/* Cards & Grids */
+.ciq-card {
+  background: var(--ciq-surface);
+  border: 1px solid var(--ciq-border);
+  border-radius: var(--ciq-radius-md);
+  padding: var(--ciq-space-4);
+  transition: border-color var(--ciq-transition), background-color var(--ciq-transition);
+}
+
+.ciq-card--subdued {
+  background: var(--ciq-surface-subdued);
+}
+
+.ciq-hero-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ciq-space-4);
+  background: var(--ciq-surface);
+  border: 1px solid var(--ciq-border);
+  border-left: 3px solid var(--ciq-accent);
+  border-radius: var(--ciq-radius-md);
+  padding: var(--ciq-space-4) var(--ciq-space-6);
+}
+
+.ciq-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  gap: var(--ciq-space-3);
+}
+
+.ciq-stat-tile {
+  background: var(--ciq-surface);
+  border: 1px solid var(--ciq-border);
+  border-radius: var(--ciq-radius-md);
+  padding: var(--ciq-space-4);
+}
+
+.ciq-stat-value {
+  font-size: var(--ciq-text-kpi);
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--ciq-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ciq-stat-label {
+  font-size: var(--ciq-text-xs);
+  color: var(--ciq-text-muted);
+  margin-top: var(--ciq-space-1);
+}
+
+.ciq-stat-hint {
+  font-size: var(--ciq-text-xs);
+  color: var(--ciq-text-secondary);
+  margin-top: var(--ciq-space-1);
+}
+
+/* Issue Row */
+.ciq-issue-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ciq-space-3);
+  background: var(--ciq-surface);
+  border: 1px solid var(--ciq-border);
+  border-radius: var(--ciq-radius-md);
+  padding: var(--ciq-space-3) var(--ciq-space-4);
+  transition: border-color var(--ciq-transition);
+}
+
+.ciq-issue-row:hover {
+  border-color: var(--ciq-border-strong);
+}
+
+.ciq-issue-title {
+  margin: 2px 0;
+  font-size: var(--ciq-text-base);
+  font-weight: 500;
+  color: var(--ciq-text);
+}
+
+.ciq-issue-reason {
+  margin: 0;
+  font-size: var(--ciq-text-xs);
+  color: var(--ciq-text-muted);
+}
+
+/* Tabs & Filter Chips (consistent 30px height) */
+.ciq-tab,
+.ciq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ciq-space-1);
+  height: 30px;
+  padding: 0 var(--ciq-space-3);
+  border-radius: var(--ciq-radius-pill);
+  border: 1px solid var(--ciq-border-strong);
+  background: var(--ciq-surface);
+  color: var(--ciq-text);
+  font-size: var(--ciq-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ciq-transition), border-color var(--ciq-transition), color var(--ciq-transition);
+}
+
+.ciq-tab:hover,
+.ciq-chip:hover {
+  background: var(--ciq-surface-hover);
+}
+
+.ciq-tab--active,
+.ciq-chip--active {
+  background: var(--ciq-accent);
+  border-color: var(--ciq-accent);
+  color: var(--ciq-accent-contrast);
+  font-weight: 600;
+}
+
+.ciq-tab--active:hover,
+.ciq-chip--active:hover {
+  background: var(--ciq-accent-hover);
+}
+
+/* Empty State */
+.ciq-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--ciq-space-2);
+  padding: var(--ciq-space-6) var(--ciq-space-4);
+  background: var(--ciq-surface-subdued);
+  border: 1px solid var(--ciq-border);
+  border-radius: var(--ciq-radius-md);
+}
+
+.ciq-empty-text {
+  margin: 0;
+  max-width: 460px;
+  font-size: var(--ciq-text-sm);
+  color: var(--ciq-text-secondary);
+}
+
+/* Circular Score Gauge */
+.ciq-gauge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ciq-space-4);
+}
+
+.ciq-gauge-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ciq-gauge-label {
+  font-size: var(--ciq-text-base);
+  font-weight: 600;
+  color: var(--ciq-text);
+}
+
+.ciq-gauge-detail {
+  font-size: var(--ciq-text-xs);
+  color: var(--ciq-text-muted);
+}
+
+/* Modals */
+.ciq-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--ciq-backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: var(--ciq-space-4);
+}
+
+.ciq-modal-panel {
+  background: var(--ciq-surface);
+  color: var(--ciq-text);
+  border: 1px solid var(--ciq-border);
+  border-radius: var(--ciq-radius-md);
+  max-width: 640px;
+  width: 100%;
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: var(--ciq-space-6);
+  box-shadow: var(--ciq-shadow-modal);
+}
+
+/* Skeleton Loader */
+.ciq-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ciq-space-3);
+}
+
+.ciq-skeleton-line {
+  height: 16px;
+  border-radius: var(--ciq-radius-sm);
+  background: var(--ciq-surface-hover);
+  animation: ciq-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ciq-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Progress Bar */
+.ciq-progress-track {
+  height: 6px;
+  width: 100%;
+  border-radius: var(--ciq-radius-pill);
+  background: var(--ciq-border);
+  overflow: hidden;
+  margin-top: var(--ciq-space-2);
+}
+
+.ciq-progress-fill {
+  height: 100%;
+  background: var(--ciq-accent);
+  transition: width var(--ciq-transition);
+}

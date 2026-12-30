@@ -341,11 +341,11 @@ export default function ProductDetailPage() {
 
       <s-section heading="Product data score">
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: summary.color }}>
+          <div style={{ fontSize: "26px", fontWeight: 700, color: summary.bandColorVar }}>
             {product.healthScore !== null ? `${product.healthScore} / 100` : "—"}
           </div>
           <div>
-            <div style={{ fontWeight: 600, color: summary.color }}>{summary.label}</div>
+            <div style={{ fontWeight: 600, color: summary.bandColorVar }}>{summary.label}</div>
             <div style={{ fontSize: "13px", color: "#4b5563" }}>
               {product.resolvedIssues.length} of {totalIssuesEver} issue
               {totalIssuesEver === 1 ? "" : "s"} fixed
