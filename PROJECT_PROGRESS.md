@@ -18,8 +18,8 @@
   - PostgreSQL + Prisma schema, strict `shopId` scoping, session storage, privacy webhook stubs, isolation tests
 - [x] **Phase 3 — Shopify product import and synchronization**
   - Test products CSV, GraphQL paginated + bulk import, queue interface + in-process fallback, product webhooks, idempotent sync, minimal Sync UI
-- [ ] **Phase 4 — Audit and scoring engine**
-  - Pure deterministic rules (common, variants, apparel), scoring engine, `docs/SCORING.md`, audit job & unit tests
+- [x] **Phase 4 — Audit and scoring engine**
+  - Pure deterministic rules (common, variants, apparel), scoring engine, `docs/SCORING.md`, audit job & unit/integration tests
 - [ ] **Phase 5 — Dashboard and audit UI**
   - Embedded Polaris navigation, onboarding, dashboard, products/audit filters, product detail, scan progress/history
 - [ ] **Phase 6 — AI enrichment service**

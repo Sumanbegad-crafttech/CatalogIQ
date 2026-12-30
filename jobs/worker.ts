@@ -7,12 +7,14 @@
  */
 import { getJobQueue } from "../app/services/queue.server";
 import { registerProductImportHandler } from "./product-import.job";
+import { registerAuditJobHandler } from "./audit.job";
 
 function startWorker() {
   const queue = getJobQueue();
   registerProductImportHandler();
+  registerAuditJobHandler();
   console.log(
-    `[CatalogIQ Worker] Ready (mode: ${queue.mode}). Registered handlers: PRODUCT_IMPORT`,
+    `[CatalogIQ Worker] Ready (mode: ${queue.mode}). Registered handlers: PRODUCT_IMPORT, CATALOG_AUDIT`,
   );
 }
 

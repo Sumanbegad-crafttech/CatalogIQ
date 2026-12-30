@@ -46,3 +46,12 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Worker script:** Added `jobs/worker.ts` and `"worker": "node --experimental-strip-types jobs/worker.ts"` in `package.json`.
 - **Job payload security:** Job payloads contain ONLY `{ jobId, shopId, type, options }` — never Shopify access tokens. The worker retrieves the Admin client server-side via `unauthenticated.admin(shop.shopDomain)`.
 - **Test data:** Added `docs/test-products.csv` (25 fashion products: 11 complete, 14 deliberately flawed) and `docs/test-products-expected-issues.md` for Phase 4 verification.
+- **Local dev tunnel workaround (`trycloudflare.com` DNS issue):** On this network, Cloudflare Quick Tunnel domains (`*.trycloudflare.com`) failed DNS resolution even against `1.1.1.1` and `8.8.8.8`. Added git-ignored `shopify.app.local.toml` (omits webhook subscriptions because Shopify rejects `https://localhost` webhook URIs). Run `npx.cmd shopify app dev --use-localhost -c local` to open CatalogIQ inside Shopify Admin over local HTTPS (note: use `shopify.app.toml` + `--tunnel-url https://<your-ngrok-url>:3000` when testing live webhooks).
+
+## Phase 4 Notes (2026-12-30)
+
+- **Zero AI calls:** All 20 rules in `app/rules/common/` (15 rules including variants) and `app/rules/apparel/` (5 rules) are pure deterministic functions with no DB or network calls.
+- **Category scoping:** `isApparelProduct` guards `SIZE_MISSING`, `COLOR_MISSING`, and `MATERIAL_MISSING`; `isGarmentProduct` guards `FIT_MISSING` and `PATTERN_MISSING` so footwear/accessories/non-apparel items are not unfairly penalized.
+- **Scoring formula:** Documented in `docs/SCORING.md` — weighted passed checks divided by weighted applicable checks × 100 (1 decimal place); catalog score is the arithmetic mean of product scores. No ranking or sales claims anywhere.
+- **Re-scan resolution:** On re-scan, previously `OPEN` issues whose rules now pass are updated to `status = "RESOLVED"` with `resolvedAt` timestamp, preserving full audit history without creating duplicate open issues.
+- **Background job:** Added `jobs/audit.job.ts` (`CATALOG_AUDIT`) using the Phase 3 `JobQueue` interface and registered it in `jobs/worker.ts`.

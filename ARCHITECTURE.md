@@ -20,8 +20,13 @@ Shopify Admin (Merchant Browser)
                           ├── queue.server.ts (JobQueue interface; in-process dev fallback)
                           ├── jobs/product-import.job.ts (idempotent BackgroundJob runner)
                           └── Product webhooks: products/create, products/update, products/delete
+                    └── Phase 4 (Active):
+                          ├── app/rules/ (20 pure deterministic rules: common, variants, apparel)
+                          ├── scoring.server.ts (weighted product & catalog scores — docs/SCORING.md)
+                          ├── audit.server.ts (shop-scoped AuditScan runner, resolves fixed issues)
+                          └── jobs/audit.job.ts (CATALOG_AUDIT background job)
                     └── [Upcoming Phases]
-                          ├── Phase 4: Deterministic audit & scoring engine
+                          ├── Phase 5: Dashboard & audit Polaris UI
                           ├── Phase 6: Server-side AI provider abstraction
                           └── Phase 8: Field-specific Shopify product update service
 ```
