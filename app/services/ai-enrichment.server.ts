@@ -1,0 +1,380 @@
+/**
+ * CatalogIQ AI Enrichment Service (Server-Side Only)
+ *
+ * SAFETY INVARIANTS:
+ * - This module NEVER imports Shopify Admin clients or performs Shopify writes.
+ * - Every suggestion is saved with status = "PENDING" for explicit merchant review.
+ * - Every AI response is strictly validated with Zod; unvalidated output is never saved.
+ * - Unsupported factual claims are flagged with evidenceStatus = "NEEDS_CONFIRMATION".
+ */
+import type { EvidenceStatus, PrismaClient } from "@prisma/client";
+import defaultDb from "../db.server";
+import {
+  AiEnrichmentOutputSchema,
+  DEFAULT_ENRICHABLE_FIELDS,
+  type AiEnrichmentOutput,
+  type EnrichableField,
+} from "../schemas/ai-enrichment.schema";
+import {
+  SYSTEM_PROMPT,
+  buildEnrichmentPrompt,
+  buildRepairPrompt,
+  detectUnsupportedClaims,
+  stripCodeFences,
+  type MerchantPromptInstructions,
+  type PromptProductInput,
+} from "./ai-prompt.server";
+import {
+  AIProviderError,
+  getConfiguredAIProvider,
+  type AIProvider,
+} from "./ai-provider.server";
+
+export interface UsageAllowanceResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+/**
+ * Allowance check hook before every AI request.
+ * Phase 9 will enforce plan-based monthly limits here on the server.
+ */
+export async function checkAiUsageAllowance(
+  shopId: string,
+): Promise<UsageAllowanceResult> {
+  if (!shopId) {
+    return { allowed: false, reason: "Missing authenticated shop." };
+  }
+  return { allowed: true };
+}
+
+function getBillingPeriodBounds(now = new Date()): {
+  periodStart: Date;
+  periodEnd: Date;
+} {
+  const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return { periodStart, periodEnd };
+}
+
+export interface ParsedAiResult {
+  data: AiEnrichmentOutput;
+  provider: string;
+  model: string;
+  tokensUsed: number;
+  repaired: boolean;
+}
+
+/**
+ * Calls the AI provider, strips code fences safely, validates against the strict
+ * Zod schema, and retries ONCE with a repair prompt if JSON or schema validation fails.
+ */
+export async function generateValidatedEnrichment(
+  provider: AIProvider,
+  product: PromptProductInput,
+  requestedFields: EnrichableField[],
+  instructions: MerchantPromptInstructions = {},
+): Promise<ParsedAiResult> {
+  const userPrompt = buildEnrichmentPrompt(
+    product,
+    requestedFields,
+    instructions,
+  );
+
+  const first = await provider.generateStructured({
+    systemPrompt: SYSTEM_PROMPT,
+    userPrompt,
+  });
+
+  let tokensUsed = first.tokensUsed ?? 0;
+
+  const firstAttempt = parseAndValidate(first.rawText);
+  if (firstAttempt.ok) {
+    return {
+      data: firstAttempt.data,
+      provider: first.provider,
+      model: first.model,
+      tokensUsed,
+      repaired: false,
+    };
+  }
+
+  // Retry once with repair prompt
+  const second = await provider.generateStructured({
+    systemPrompt: SYSTEM_PROMPT,
+    userPrompt: buildRepairPrompt(first.rawText, firstAttempt.error),
+  });
+  tokensUsed += second.tokensUsed ?? 0;
+
+  const secondAttempt = parseAndValidate(second.rawText);
+  if (secondAttempt.ok) {
+    return {
+      data: secondAttempt.data,
+      provider: second.provider,
+      model: second.model,
+      tokensUsed,
+      repaired: true,
+    };
+  }
+
+  throw new AIProviderError(
+    "MALFORMED_OUTPUT",
+    `AI output failed schema validation after repair attempt: ${secondAttempt.error}`,
+    { retryable: false },
+  );
+}
+
+function parseAndValidate(
+  rawText: string,
+): { ok: true; data: AiEnrichmentOutput } | { ok: false; error: string } {
+  const cleaned = stripCodeFences(rawText);
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  const result = AiEnrichmentOutputSchema.safeParse(parsed);
+  if (!result.success) {
+    const summary = result.error.issues
+      .map((i) => `${i.path.join(".") || "root"}: ${i.message}`)
+      .join("; ");
+    return { ok: false, error: summary };
+  }
+
+  return { ok: true, data: result.data };
+}
+
+export interface GenerateSuggestionsOptions {
+  db?: PrismaClient;
+  provider?: AIProvider;
+  requestedFields?: EnrichableField[];
+  instructions?: MerchantPromptInstructions;
+}
+
+export interface GenerateSuggestionsResult {
+  productId: string;
+  savedCount: number;
+  suggestionIds: string[];
+  repaired: boolean;
+  unsupportedFields: string[];
+}
+
+/**
+ * Generates validated AI suggestions for one shop-scoped product and saves them
+ * as PENDING records. Never writes to Shopify.
+ */
+export async function generateSuggestionsForProduct(
+  shopId: string,
+  productId: string,
+  options: GenerateSuggestionsOptions = {},
+): Promise<GenerateSuggestionsResult> {
+  if (!shopId) {
+    throw new Error("generateSuggestionsForProduct requires a verified shopId.");
+  }
+
+  const db = options.db ?? defaultDb;
+  const requestedFields = options.requestedFields ?? DEFAULT_ENRICHABLE_FIELDS;
+
+  const allowance = await checkAiUsageAllowance(shopId);
+  if (!allowance.allowed) {
+    throw new AIProviderError(
+      "PROVIDER_ERROR",
+      allowance.reason ?? "AI usage allowance exceeded.",
+      { retryable: false },
+    );
+  }
+
+  // Strictly verify product ownership before calling AI or saving anything
+  const product = await db.product.findFirst({
+    where: { id: productId, shopId, deletedAt: null },
+    include: { variants: true },
+  });
+
+  if (!product) {
+    throw new Error("Product not found for authenticated shop.");
+  }
+
+  const promptInput: PromptProductInput = {
+    title: product.title,
+    descriptionText: product.descriptionText ?? "",
+    productType: product.productType,
+    category: product.category,
+    vendor: product.vendor,
+    tags: product.tags ?? [],
+    variants: product.variants.map((v) => ({
+      selectedOptions: Array.isArray(v.selectedOptions)
+        ? (v.selectedOptions as Array<{ name: string; value: string }>)
+        : [],
+    })),
+    metafields: Array.isArray(product.metafields)
+      ? (product.metafields as Array<{
+          namespace: string;
+          key: string;
+          value: string;
+        }>)
+      : [],
+  };
+
+  const provider = options.provider ?? getConfiguredAIProvider();
+  const validated = await generateValidatedEnrichment(
+    provider,
+    promptInput,
+    requestedFields,
+    options.instructions,
+  );
+
+  const output = validated.data;
+  const rowsToCreate: Array<{
+    fieldKey: string;
+    originalValue: string | null;
+    suggestedValue: string;
+    evidenceStatus: EvidenceStatus;
+    evidenceMetadata: object;
+  }> = [];
+
+  const maybePushTextField = (
+    fieldKey: EnrichableField,
+    originalValue: string | null,
+    suggestedValue: string | null,
+  ) => {
+    if (!requestedFields.includes(fieldKey) || !suggestedValue) return;
+    const unsupportedClaims = detectUnsupportedClaims(
+      suggestedValue,
+      promptInput,
+    );
+    const evidenceStatus: EvidenceStatus =
+      unsupportedClaims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED";
+
+    rowsToCreate.push({
+      fieldKey,
+      originalValue,
+      suggestedValue,
+      evidenceStatus,
+      evidenceMetadata: {
+        unsupportedClaims,
+        unsupportedFields: output.unsupportedFields,
+      },
+    });
+  };
+
+  maybePushTextField("title", product.title, output.title);
+  maybePushTextField("description", product.descriptionText, output.description);
+  if (requestedFields.includes("highlights") && output.highlights.length > 0) {
+    const joined = output.highlights.map((h) => `• ${h}`).join("\n");
+    const claims = detectUnsupportedClaims(joined, promptInput);
+    rowsToCreate.push({
+      fieldKey: "highlights",
+      originalValue: null,
+      suggestedValue: joined,
+      evidenceStatus: claims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED",
+      evidenceMetadata: { unsupportedClaims: claims },
+    });
+  }
+  maybePushTextField("seoTitle", product.seoTitle, output.seoTitle);
+  maybePushTextField(
+    "seoDescription",
+    product.seoDescription,
+    output.seoDescription,
+  );
+  if (requestedFields.includes("tags") && output.tags.length > 0) {
+    const joinedTags = output.tags.join(", ");
+    const claims = detectUnsupportedClaims(joinedTags, promptInput);
+    rowsToCreate.push({
+      fieldKey: "tags",
+      originalValue: product.tags.length > 0 ? product.tags.join(", ") : null,
+      suggestedValue: joinedTags,
+      evidenceStatus: claims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED",
+      evidenceMetadata: { unsupportedClaims: claims },
+    });
+  }
+
+  for (const attrKey of ["color", "material", "fit", "pattern"] as const) {
+    if (!requestedFields.includes(attrKey)) continue;
+    const attr = output.attributes[attrKey];
+    if (!attr.value) continue;
+
+    const claims = detectUnsupportedClaims(attr.value, promptInput);
+    const evidenceStatus: EvidenceStatus =
+      !attr.evidence || claims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED";
+
+    rowsToCreate.push({
+      fieldKey: attrKey,
+      originalValue: null,
+      suggestedValue: attr.value,
+      evidenceStatus,
+      evidenceMetadata: {
+        source: attr.evidence,
+        unsupportedClaims: claims,
+      },
+    });
+  }
+
+  const suggestionIds: string[] = [];
+  for (const row of rowsToCreate) {
+    const created = await db.aiSuggestion.create({
+      data: {
+        shopId,
+        productId: product.id,
+        fieldKey: row.fieldKey,
+        originalValue: row.originalValue,
+        suggestedValue: row.suggestedValue,
+        explanation: output.explanation,
+        evidenceMetadata: row.evidenceMetadata,
+        evidenceStatus: row.evidenceStatus,
+        status: "PENDING",
+        provider: validated.provider,
+        model: validated.model,
+      },
+    });
+    suggestionIds.push(created.id);
+  }
+
+  // Record usage metrics for billing/limits in Phase 9
+  const { periodStart, periodEnd } = getBillingPeriodBounds();
+  await db.usageRecord.createMany({
+    data: [
+      {
+        shopId,
+        usageType: "AI_REQUEST",
+        quantity: 1,
+        periodStart,
+        periodEnd,
+        metadata: { productId: product.id, provider: validated.provider, model: validated.model },
+      },
+      {
+        shopId,
+        usageType: "AI_FIELDS_GENERATED",
+        quantity: rowsToCreate.length,
+        periodStart,
+        periodEnd,
+        metadata: { productId: product.id },
+      },
+      ...(validated.tokensUsed > 0
+        ? [
+            {
+              shopId,
+              usageType: "AI_TOKENS" as const,
+              quantity: validated.tokensUsed,
+              periodStart,
+              periodEnd,
+              metadata: { productId: product.id },
+            },
+          ]
+        : []),
+    ],
+  });
+
+  return {
+    productId: product.id,
+    savedCount: suggestionIds.length,
+    suggestionIds,
+    repaired: validated.repaired,
+    unsupportedFields: output.unsupportedFields,
+  };
+}

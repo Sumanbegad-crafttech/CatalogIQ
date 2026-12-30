@@ -1,11 +1,18 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import type {
+  ActionFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "react-router";
+import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useEffect } from "react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import db from "../db.server";
 import { requireShop } from "../services/auth.server";
 import {
   buildShopifyAdminProductUrl,
   getProductDetailForShop,
 } from "../services/dashboard.server";
+import { enqueueAiEnrichment } from "../../jobs/ai-enrichment.job";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireShop(request);
@@ -19,6 +26,15 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   if (!product) {
     throw new Response("Product not found", { status: 404 });
   }
+
+  const pendingSuggestions = await db.aiSuggestion.findMany({
+    where: {
+      shopId: shop.id,
+      productId: product.id,
+      status: "PENDING",
+    },
+    orderBy: { createdAt: "desc" },
+  });
 
   const adminUrl = buildShopifyAdminProductUrl(
     shop.shopDomain,
@@ -67,8 +83,36 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           issueCode: i.issueCode,
           resolvedAt: i.resolvedAt ? i.resolvedAt.toISOString() : null,
         })),
+      pendingSuggestions: pendingSuggestions.map((s) => ({
+        id: s.id,
+        fieldKey: s.fieldKey,
+        originalValue: s.originalValue,
+        suggestedValue: s.suggestedValue,
+        explanation: s.explanation,
+        evidenceStatus: s.evidenceStatus,
+        provider: s.provider,
+        model: s.model,
+        createdAt: s.createdAt.toISOString(),
+      })),
     },
   };
+};
+
+export const action = async ({ request, params }: ActionFunctionArgs) => {
+  const { shop } = await requireShop(request);
+  const productId = params.id;
+
+  if (!productId) {
+    return Response.json({ error: "Missing product ID" }, { status: 400 });
+  }
+
+  const product = await getProductDetailForShop(shop.id, productId);
+  if (!product) {
+    return Response.json({ error: "Product not found" }, { status: 404 });
+  }
+
+  const { job } = await enqueueAiEnrichment(shop.id, [product.id]);
+  return { ok: true, jobId: job.id };
 };
 
 function severityStyles(severity: string) {
@@ -79,14 +123,44 @@ function severityStyles(severity: string) {
 
 export default function ProductDetailPage() {
   const { product, adminUrl } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  const revalidator = useRevalidator();
+
+  useEffect(() => {
+    const data = fetcher.data as { ok?: boolean; jobId?: string } | undefined;
+    if (!data?.ok || !data.jobId) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/app/jobs/${data.jobId}`);
+        if (!res.ok) return;
+        const job = (await res.json()) as { status: string };
+        if (job.status !== "QUEUED" && job.status !== "RUNNING") {
+          clearInterval(timer);
+          revalidator.revalidate();
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    }, 1500);
+
+    return () => clearInterval(timer);
+  }, [fetcher.data, revalidator]);
 
   return (
     <s-page heading={product.title}>
       <s-link slot="breadcrumb-actions" href="/app/products">
         Products / Audit
       </s-link>
+      <s-button
+        slot="primary-action"
+        onClick={() => fetcher.submit({}, { method: "POST" })}
+        {...(fetcher.state !== "idle" ? { loading: true } : {})}
+      >
+        Generate suggestions
+      </s-button>
       {adminUrl && (
-        <s-button slot="primary-action" href={adminUrl} target="_blank">
+        <s-button slot="secondary-actions" href={adminUrl} target="_blank">
           Open in Shopify Admin
         </s-button>
       )}
@@ -110,6 +184,60 @@ export default function ProductDetailPage() {
             ? new Date(product.lastSyncedAt).toLocaleString()
             : "—"}
         </s-paragraph>
+      </s-section>
+
+      <s-section heading={`Pending AI Suggestions (${product.pendingSuggestions.length})`}>
+        {product.pendingSuggestions.length === 0 ? (
+          <s-paragraph>
+            No pending suggestions yet. Click{" "}
+            <strong>Generate suggestions</strong> to draft improvements. Nothing
+            is ever written to Shopify without your approval.
+          </s-paragraph>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {product.pendingSuggestions.map((s) => (
+              <div
+                key={s.id}
+                style={{
+                  border: "1px solid #e1e3e5",
+                  borderRadius: "8px",
+                  padding: "12px",
+                  background: "#ffffff",
+                }}
+              >
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "6px" }}>
+                  <strong>{s.fieldKey}</strong>
+                  <span style={{ fontSize: "11px", padding: "2px 7px", borderRadius: "10px", background: "#f3f4f6", color: "#374151" }}>
+                    PENDING (read-only preview)
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      padding: "2px 7px",
+                      borderRadius: "10px",
+                      background:
+                        s.evidenceStatus === "NEEDS_CONFIRMATION"
+                          ? "#fef3c7"
+                          : "#d1fae5",
+                      color:
+                        s.evidenceStatus === "NEEDS_CONFIRMATION"
+                          ? "#92400e"
+                          : "#065f46",
+                    }}
+                  >
+                    {s.evidenceStatus}
+                  </span>
+                </div>
+                <p style={{ margin: "4px 0", fontSize: "13px" }}>{s.suggestedValue}</p>
+                {s.explanation && (
+                  <p style={{ margin: "4px 0", fontSize: "12px", color: "#616161" }}>
+                    {s.explanation}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </s-section>
 
       <s-section heading={`Open Issues (${product.openIssues.length})`}>

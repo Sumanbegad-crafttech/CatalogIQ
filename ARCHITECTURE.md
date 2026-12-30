@@ -31,8 +31,14 @@ Shopify Admin (Merchant Browser)
                           ├── app.products._index.tsx (search, filters, severity badges, pagination)
                           ├── app.products.$id.tsx (detail view, Rule badges, resolved history, Admin link)
                           └── Coming soon routes: /app/suggestions, /app/bulk, /app/reports, /app/settings
+                    └── Phase 6 (Active):
+                          ├── ai-enrichment.schema.ts (strict Zod output schemas with evidence)
+                          ├── ai-provider.server.ts (AIProvider interface, GeminiProvider, MockAIProvider)
+                          ├── ai-prompt.server.ts (system/repair prompt builder, unsupported-claim post-check)
+                          ├── ai-enrichment.server.ts (PENDING suggestions, usage records — NO Shopify writes)
+                          └── jobs/ai-enrichment.job.ts (AI_ENRICHMENT batch job)
                     └── [Upcoming Phases]
-                          ├── Phase 6: Server-side AI provider abstraction
+                          ├── Phase 7: Review & approval UI
                           └── Phase 8: Field-specific Shopify product update service
 ```
 

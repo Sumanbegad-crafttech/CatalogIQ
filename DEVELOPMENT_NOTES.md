@@ -62,3 +62,12 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **No fake numbers:** All Dashboard metrics are queried strictly from PostgreSQL scoped by `shopId` via `app/services/dashboard.server.ts`. Empty states display when 0 products/scans exist.
 - **First-run onboarding:** Shown only when `!shop.onboardingCompleted && totalProducts === 0 && scanHistory.length === 0`. Clicking **Start first scan** persists `catalogType` (default `fashion`), marks `onboardingCompleted = true`, and enqueues the product import job.
 - **Manual UI checklist:** Added `docs/UI_TEST_CHECKLIST.md` for verifying all screens inside Shopify Admin.
+
+## Phase 6 Notes (2026-12-30)
+
+- **Zero Shopify writes:** `ai-enrichment.server.ts`, `ai-prompt.server.ts`, and `ai-provider.server.ts` never import or call Shopify Admin write mutations (enforced by static test in `app/__tests__/ai-enrichment.test.ts`).
+- **Provider abstraction:** `AIProvider` interface in `app/services/ai-provider.server.ts` with `GeminiProvider` (REST API, timeout via `AbortController`, exponential backoff on 429/5xx, token-limit handling) and `MockAIProvider` for deterministic tests. Selected via `AI_PROVIDER` and `AI_MODEL` env vars.
+- **Strict validation & repair:** All AI output passes `stripCodeFences` + strict Zod schema (`AiEnrichmentOutputSchema`). Invalid JSON/schema triggers exactly ONE repair retry (`buildRepairPrompt`), after which malformed output is safely rejected and never saved or shown.
+- **Evidence & unsupported-claim guard:** Non-null attributes must cite a valid evidence source. Post-check (`detectUnsupportedClaims`) flags unknown materials, percentages, certifications, or measurements and sets `evidenceStatus = "NEEDS_CONFIRMATION"`.
+- **Usage tracking:** Writes `UsageRecord` rows (`AI_REQUEST`, `AI_FIELDS_GENERATED`, `AI_TOKENS`) and runs through `checkAiUsageAllowance` hook (Phase 9 enforces plan limits).
+- **Prompt docs:** Exact prompt templates documented in `docs/AI_PROMPTS.md`.
