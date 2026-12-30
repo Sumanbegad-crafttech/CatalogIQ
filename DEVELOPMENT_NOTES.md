@@ -78,3 +78,15 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Explicit state machine:** `app/services/approval.server.ts` enforces `PENDING -> APPROVED | EDITED_APPROVED | REJECTED` inside a Prisma transaction. Invalid transitions (e.g., from `REJECTED` or `APPLIED`) are rejected on the server with `ApprovalTransitionError`.
 - **Edited value precedence:** `getFinalApprovedValue()` always returns `ApprovalRecord.editedValue` for `EDITED_APPROVED` suggestions and `null` for any non-approved status so Phase 8 cannot accidentally apply rejected or unreviewed suggestions.
 - **No Shopify writes yet:** Approving suggestions updates only PostgreSQL (`AiSuggestion` and `ApprovalRecord`). Actual Shopify writes start in Phase 8.
+
+## Phase 8 Notes (2026-12-30)
+
+- **Field-specific Shopify Admin GraphQL `2026-10` mutation mapping:**
+  - `title` → `productUpdate(input: { id, title })`
+  - `description` → `productUpdate(input: { id, descriptionHtml })` (wrapped in `<p>...</p>` if plain text)
+  - `highlights` → `productUpdate(input: { id, descriptionHtml })` (appends escaped `<ul><li>...</li></ul>` to existing HTML)
+  - `tags` → `productUpdate(input: { id, tags })` (comma-split, deduplicated `string[]`)
+  - `seoTitle` / `seoDescription` → `productUpdate(input: { id, seo: { title, description } })` (preserves sibling SEO field)
+  - `color`, `material`, `fit`, `pattern` → `metafieldsSet(metafields: [{ ownerId, namespace: "custom", key, type: "single_line_text_field", value }])`
+- **Safety order:** Before every write, re-checks `APPROVED` / `EDITED_APPROVED` status (skipping `APPLIED` idempotently), verifies `shopId`, validates final value (edited wins), fetches live Shopify `previousValue`, writes via throttle-aware `executeShopifyGraphQL`, saves `UpdateHistory`, reconciles local product copy, and recalculates `healthScore`.
+- **Manual test script:** `docs/MANUAL_TEST_PHASE8.md` covers single-product apply first, then bulk update on the dev store.

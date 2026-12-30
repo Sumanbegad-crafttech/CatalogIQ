@@ -40,8 +40,13 @@ Shopify Admin (Merchant Browser)
                     └── Phase 7 (Active):
                           ├── approval.server.ts (explicit PENDING -> APPROVED | EDITED_APPROVED | REJECTED state machine)
                           └── app.suggestions.tsx (side-by-side review, inline editor, diff summary, bulk approve/reject)
+                    └── Phase 8 (Active):
+                          ├── product-update.server.ts (field-specific 2026-10 mutations, UpdateHistory, idempotency, score recalc)
+                          ├── jobs/bulk-update.job.ts (BULK_UPDATE batch job with per-item partial failure reporting)
+                          └── app.bulk.tsx (batch enrich + apply approved changes + recent update results)
                     └── [Upcoming Phases]
-                          └── Phase 8: Field-specific Shopify product update service
+                          ├── Phase 9: Reports, usage limits & Shopify billing
+                          └── Phase 10: Security review, privacy compliance & launch prep
 ```
 
 ## Data Model (PostgreSQL — `prisma/schema.prisma`)

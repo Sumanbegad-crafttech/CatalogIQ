@@ -13,6 +13,7 @@ import {
   applySuggestionDecision,
   listSuggestionsForShop,
 } from "../services/approval.server";
+import { applyApprovedSuggestion } from "../services/product-update.server";
 
 const VALID_STATUSES = new Set<string>([
   "ALL",
@@ -75,11 +76,35 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop } = await requireShop(request);
+  const { shop, admin } = await requireShop(request);
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
 
   try {
+    if (intent === "apply_single") {
+      const suggestionId = String(formData.get("suggestionId") ?? "");
+      const res = await applyApprovedSuggestion(shop.id, suggestionId, { admin });
+      if (res.status === "APPLY_FAILED") {
+        return {
+          ok: false,
+          message: null,
+          error: `Apply failed for ${res.fieldKey}: ${res.errorMessage}`,
+        };
+      }
+      if (res.status === "SKIPPED_ALREADY_APPLIED") {
+        return {
+          ok: true,
+          message: `Already applied to Shopify (${res.fieldKey}).`,
+          error: null,
+        };
+      }
+      return {
+        ok: true,
+        message: `Applied ${res.fieldKey} change to Shopify successfully.`,
+        error: null,
+      };
+    }
+
     if (intent === "bulk_approve" || intent === "bulk_reject") {
       const ids = formData.getAll("suggestionIds").map(String).filter(Boolean);
       if (ids.length === 0) {
@@ -298,8 +323,8 @@ export default function SuggestionsReviewPage() {
       <s-section heading={`Suggestions (${suggestions.length})`}>
         <s-paragraph>
           Review every AI suggestion before anything can be sent to Shopify.
-          Approved changes are queued safely and are <strong>not</strong> written
-          to Shopify in Phase 7.
+          Only suggestions marked <strong>APPROVED</strong> or{" "}
+          <strong>EDITED_APPROVED</strong> show an Apply button.
         </s-paragraph>
 
         {pendingIds.length > 0 && (
@@ -492,6 +517,25 @@ export default function SuggestionsReviewPage() {
                     <div style={{ fontSize: "12px", color: "#92400e", marginBottom: "8px" }}>
                       <strong>Verify before approving:</strong>{" "}
                       {s.unsupportedClaims.join(", ")}
+                    </div>
+                  )}
+
+                  {(s.status === "APPROVED" || s.status === "EDITED_APPROVED") && (
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginTop: "8px" }}>
+                      <s-button
+                        variant="primary"
+                        onClick={() => {
+                          const fd = new FormData();
+                          fd.set("intent", "apply_single");
+                          fd.set("suggestionId", s.id);
+                          fetcher.submit(fd, { method: "POST" });
+                        }}
+                      >
+                        Apply to Shopify
+                      </s-button>
+                      <span style={{ fontSize: "12px", color: "#616161" }}>
+                        Preview above shows before &amp; after values that will be written.
+                      </span>
                     </div>
                   )}
 

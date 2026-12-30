@@ -26,8 +26,8 @@
   - Provider abstraction, Zod schemas, prompt builder, unsupported-claim flagging, `PENDING` suggestions, usage tracking, `docs/AI_PROMPTS.md`
 - [x] **Phase 7 — Review and approval UI**
   - Explicit state machine (`approval.server.ts`), side-by-side review, approve / edit & approve / reject, bulk actions
-- [ ] **Phase 8 — Shopify update service and bulk optimization**
-  - Field-specific Admin GraphQL mutations, history/idempotency, single-product apply, bulk optimization job
+- [x] **Phase 8 — Shopify update service and bulk optimization**
+  - Field-specific Admin GraphQL `2026-10` mutations, history/idempotency, single-product apply, bulk optimization job, `docs/MANUAL_TEST_PHASE8.md`
 - [ ] **Phase 9 — Reports, usage, and billing**
   - Reporting metrics & trends, score snapshots, Shopify billing plans, server-side limit enforcement, settings page
 - [ ] **Phase 10 — Testing, security, and launch preparation**
