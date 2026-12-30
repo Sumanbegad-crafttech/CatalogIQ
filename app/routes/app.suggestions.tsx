@@ -27,6 +27,8 @@ import {
 } from "../services/product-update.server";
 import { SuggestionStatusBadge } from "../components/SuggestionStatusBadge";
 import {
+  ConfirmModal,
+  EmptyState,
   PageHelpSection,
   formatFieldLabel,
 } from "../components/ui";
@@ -345,14 +347,15 @@ function WorkflowStepper({ activeTab }: { activeTab: SuggestionTab }) {
     const done = step > num;
     return (
       <span
-        style={{
-          padding: "4px 10px",
-          borderRadius: "14px",
-          fontSize: "12px",
-          fontWeight: active ? 700 : 500,
-          background: active ? "#1a1a1a" : done ? "#d1fae5" : "#f3f4f6",
-          color: active ? "#ffffff" : done ? "#065f46" : "#4b5563",
-        }}
+        className={`ciq-badge${done ? " ciq-badge--success" : active ? "" : " ciq-badge--neutral"}`}
+        style={
+          active
+            ? {
+                background: "var(--ciq-accent)",
+                color: "var(--ciq-accent-contrast)",
+              }
+            : undefined
+        }
       >
         {num}. {label}
       </span>
@@ -360,13 +363,19 @@ function WorkflowStepper({ activeTab }: { activeTab: SuggestionTab }) {
   };
 
   return (
-    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center", flexWrap: "wrap" }}>
       {pill(1, "Generate")}
-      <span style={{ color: "#9ca3af" }}>→</span>
+      <span style={{ color: "var(--ciq-text-muted)" }}>→</span>
       {pill(2, "Review")}
-      <span style={{ color: "#9ca3af" }}>→</span>
+      <span style={{ color: "var(--ciq-text-muted)" }}>→</span>
       {pill(3, "Apply")}
-      <span style={{ fontSize: "12px", color: "#6b7280", marginLeft: "6px" }}>
+      <span
+        style={{
+          fontSize: "var(--ciq-text-xs)",
+          color: "var(--ciq-text-muted)",
+          marginLeft: "var(--ciq-space-1)",
+        }}
+      >
         Nothing is written to Shopify until you approve and confirm Apply.
       </span>
     </div>
@@ -466,10 +475,10 @@ export default function SuggestionsReviewPage() {
           aria-label="Suggestion workflow stages"
           style={{
             display: "flex",
-            gap: "6px",
-            borderBottom: "1px solid #e1e3e5",
+            gap: "var(--ciq-space-2)",
+            borderBottom: "1px solid var(--ciq-border)",
             flexWrap: "wrap",
-            paddingBottom: "8px",
+            paddingBottom: "var(--ciq-space-3)",
           }}
         >
           {TAB_CONFIG.map((t) => {
@@ -480,19 +489,8 @@ export default function SuggestionsReviewPage() {
                 role="tab"
                 type="button"
                 aria-selected={active}
-                onClick={() =>
-                  updateParams({ tab: t.id, page: "1" })
-                }
-                style={{
-                  padding: "7px 12px",
-                  borderRadius: "6px",
-                  border: active ? "1px solid #1a1a1a" : "1px solid #d1d5db",
-                  background: active ? "#1a1a1a" : "#ffffff",
-                  color: active ? "#ffffff" : "#1f2937",
-                  fontSize: "13px",
-                  fontWeight: active ? 600 : 500,
-                  cursor: "pointer",
-                }}
+                onClick={() => updateParams({ tab: t.id, page: "1" })}
+                className={`ciq-tab${active ? " ciq-tab--active" : ""}`}
               >
                 {t.label} ({counts[t.id]})
               </button>
@@ -504,10 +502,10 @@ export default function SuggestionsReviewPage() {
           method="get"
           style={{
             display: "flex",
-            gap: "10px",
+            gap: "var(--ciq-space-2)",
             flexWrap: "wrap",
             alignItems: "center",
-            marginTop: "12px",
+            marginTop: "var(--ciq-space-3)",
           }}
         >
           <input type="hidden" name="tab" value={tab} />
@@ -517,20 +515,26 @@ export default function SuggestionsReviewPage() {
             defaultValue={filters.search}
             placeholder="Search product, field, or text..."
             style={{
-              padding: "7px 10px",
-              borderRadius: "6px",
-              border: "1px solid #c9cccf",
+              padding: "var(--ciq-space-2) var(--ciq-space-3)",
+              borderRadius: "var(--ciq-radius-sm)",
+              border: "1px solid var(--ciq-border-strong)",
+              background: "var(--ciq-surface)",
+              color: "var(--ciq-text)",
               minWidth: "200px",
+              fontSize: "var(--ciq-text-sm)",
             }}
           />
           <select
             name="productId"
             defaultValue={filters.productId}
             style={{
-              padding: "7px 10px",
-              borderRadius: "6px",
-              border: "1px solid #c9cccf",
+              padding: "var(--ciq-space-2) var(--ciq-space-3)",
+              borderRadius: "var(--ciq-radius-sm)",
+              border: "1px solid var(--ciq-border-strong)",
+              background: "var(--ciq-surface)",
+              color: "var(--ciq-text)",
               maxWidth: "220px",
+              fontSize: "var(--ciq-text-sm)",
             }}
           >
             <option value="">All products</option>
@@ -544,9 +548,12 @@ export default function SuggestionsReviewPage() {
             name="field"
             defaultValue={filters.fieldKey}
             style={{
-              padding: "7px 10px",
-              borderRadius: "6px",
-              border: "1px solid #c9cccf",
+              padding: "var(--ciq-space-2) var(--ciq-space-3)",
+              borderRadius: "var(--ciq-radius-sm)",
+              border: "1px solid var(--ciq-border-strong)",
+              background: "var(--ciq-surface)",
+              color: "var(--ciq-text)",
+              fontSize: "var(--ciq-text-sm)",
             }}
           >
             <option value="">All fields</option>
@@ -563,14 +570,7 @@ export default function SuggestionsReviewPage() {
           </select>
           <button
             type="submit"
-            style={{
-              padding: "7px 14px",
-              borderRadius: "6px",
-              border: "none",
-              background: "#1a1a1a",
-              color: "#ffffff",
-              cursor: "pointer",
-            }}
+            className="ciq-tab ciq-tab--active"
           >
             Apply Filters
           </button>
@@ -611,83 +611,42 @@ export default function SuggestionsReviewPage() {
       )}
 
       {confirmState && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm apply to Shopify"
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.45)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            padding: "16px",
-          }}
+        <ConfirmModal
+          title="Confirm Shopify Update"
+          description={
+            confirmState.mode === "apply_all_approved"
+              ? `This will update all ${counts.approved} approved field(s) in your Shopify store.`
+              : `This will update ${confirmFieldCount} field(s) across ${confirmProductCount} product(s) in your Shopify store.`
+          }
+          confirmLabel="Confirm & Apply to Shopify"
+          onConfirm={executeConfirmedApply}
+          onCancel={() => setConfirmState(null)}
         >
-          <div
-            style={{
-              background: "#ffffff",
-              borderRadius: "10px",
-              maxWidth: "680px",
-              width: "100%",
-              maxHeight: "80vh",
-              overflowY: "auto",
-              padding: "20px",
-              boxShadow: "0 10px 30px rgba(0,0,0,0.2)",
-            }}
-          >
-            <h2 style={{ margin: "0 0 8px 0", fontSize: "18px" }}>
-              Confirm Shopify Update
-            </h2>
-            <p style={{ fontSize: "13px", color: "#4b5563", margin: "0 0 14px 0" }}>
-              This will update{" "}
-              <strong>
-                {confirmState.mode === "apply_all_approved"
-                  ? `all ${counts.approved} approved field(s)`
-                  : `${confirmFieldCount} field(s) across ${confirmProductCount} product(s)`}
-              </strong>{" "}
-              in your Shopify store.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "16px" }}>
-              {confirmState.items.slice(0, 6).map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "6px",
-                    padding: "10px",
-                    fontSize: "12px",
-                  }}
-                >
-                  <div>
-                    <strong>{item.productTitle}</strong> · {item.fieldKey}
-                  </div>
-                  <div style={{ color: "#6b7280", marginTop: "4px" }}>
-                    Before: {item.originalValue?.slice(0, 120) || "— (Empty)"}
-                  </div>
-                  <div style={{ color: "#065f46", marginTop: "2px" }}>
-                    After: {item.finalValue.slice(0, 120)}
-                  </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-2)" }}>
+            {confirmState.items.slice(0, 6).map((item) => (
+              <div
+                key={item.id}
+                className="ciq-card ciq-card--subdued"
+                style={{ padding: "var(--ciq-space-3)", fontSize: "var(--ciq-text-xs)" }}
+              >
+                <div style={{ color: "var(--ciq-text)" }}>
+                  <strong>{item.productTitle}</strong> · {formatFieldLabel(item.fieldKey)}
                 </div>
-              ))}
-              {confirmState.items.length > 6 && (
-                <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                  ...and {confirmState.items.length - 6} more approved item(s).
+                <div style={{ color: "var(--ciq-text-muted)", marginTop: "var(--ciq-space-1)" }}>
+                  Before: {item.originalValue?.slice(0, 120) || "— (Empty)"}
                 </div>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-              <s-button variant="tertiary" onClick={() => setConfirmState(null)}>
-                Cancel
-              </s-button>
-              <s-button variant="primary" onClick={executeConfirmedApply}>
-                Confirm &amp; Apply to Shopify
-              </s-button>
-            </div>
+                <div style={{ color: "var(--ciq-success)", marginTop: "2px" }}>
+                  After: {item.finalValue.slice(0, 120)}
+                </div>
+              </div>
+            ))}
+            {confirmState.items.length > 6 && (
+              <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
+                ...and {confirmState.items.length - 6} more approved item(s).
+              </div>
+            )}
           </div>
-        </div>
+        </ConfirmModal>
       )}
 
       <s-section heading={`${tabMeta.label} (${pagination.totalCount})`}>
@@ -764,38 +723,29 @@ export default function SuggestionsReviewPage() {
         )}
 
         {suggestions.length === 0 ? (
-          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-            <s-paragraph>
-              <strong>{tabMeta.emptyTitle}.</strong> {tabMeta.emptyText}
-            </s-paragraph>
-          </s-box>
+          <EmptyState
+            icon="info"
+            message={`${tabMeta.emptyTitle}. ${tabMeta.emptyText}`}
+          />
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-3)" }}>
             {suggestions.map((s) => {
               const isEditing = editingId === s.id;
               const diffSummary = simpleWordDiff(s.originalValue, s.suggestedValue);
 
               return (
-                <div
-                  key={s.id}
-                  style={{
-                    border: "1px solid #e1e3e5",
-                    borderRadius: "8px",
-                    padding: "14px",
-                    background: "#ffffff",
-                  }}
-                >
+                <div key={s.id} className="ciq-card">
                   <div
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
                       flexWrap: "wrap",
-                      gap: "8px",
-                      marginBottom: "10px",
+                      gap: "var(--ciq-space-2)",
+                      marginBottom: "var(--ciq-space-3)",
                     }}
                   >
-                    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center", flexWrap: "wrap" }}>
                       {(tab === "pending" || tab === "approved") && (
                         <input
                           type="checkbox"
@@ -806,26 +756,17 @@ export default function SuggestionsReviewPage() {
                       <s-link href={`/app/products/${s.productId}`}>
                         <strong>{s.productTitle}</strong>
                       </s-link>
-                      <span style={{ fontSize: "13px", color: "#374151" }}>
+                      <span style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
                         Field: <strong>{formatFieldLabel(s.fieldKey)}</strong>
                       </span>
                       <SuggestionStatusBadge status={s.status} />
                       {tab === "pending" && s.evidenceStatus === "NEEDS_CONFIRMATION" && (
-                        <span
-                          style={{
-                            padding: "2px 8px",
-                            borderRadius: "10px",
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            background: "#fef3c7",
-                            color: "#92400e",
-                          }}
-                        >
+                        <span className="ciq-badge ciq-badge--warning">
                           Needs confirmation
                         </span>
                       )}
                     </div>
-                    <span style={{ fontSize: "12px", color: "#616161" }}>
+                    <span style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
                       {tab === "applied" && s.appliedAt
                         ? `Applied: ${new Date(s.appliedAt).toLocaleString()}`
                         : tab === "rejected" && s.reviewedAt
@@ -840,21 +781,55 @@ export default function SuggestionsReviewPage() {
                     style={{
                       display: "grid",
                       gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                      gap: "12px",
-                      marginBottom: "10px",
+                      gap: "var(--ciq-space-3)",
+                      marginBottom: "var(--ciq-space-3)",
                     }}
                   >
-                    <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "6px", padding: "10px" }}>
-                      <div style={{ fontSize: "11px", fontWeight: 600, color: "#6b7280", marginBottom: "4px" }}>
+                    <div
+                      style={{
+                        background: "var(--ciq-surface-subdued)",
+                        border: "1px solid var(--ciq-border)",
+                        borderRadius: "var(--ciq-radius-sm)",
+                        padding: "var(--ciq-space-3)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color: "var(--ciq-text-muted)",
+                          marginBottom: "var(--ciq-space-1)",
+                        }}
+                      >
                         {tab === "applied" ? "PREVIOUS VALUE" : "EXISTING VALUE"}
                       </div>
-                      <div style={{ fontSize: "13px", whiteSpace: "pre-wrap" }}>
+                      <div style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text)", whiteSpace: "pre-wrap" }}>
                         {(tab === "applied" ? s.historyPreviousValue : s.originalValue) || "— (Empty)"}
                       </div>
                     </div>
 
-                    <div style={{ background: tab === "failed" ? "#fef2f2" : "#f0fdf4", border: `1px solid ${tab === "failed" ? "#fecaca" : "#bbf7d0"}`, borderRadius: "6px", padding: "10px" }}>
-                      <div style={{ fontSize: "11px", fontWeight: 600, color: tab === "failed" ? "#991b1b" : "#166534", marginBottom: "4px" }}>
+                    <div
+                      style={{
+                        background:
+                          tab === "failed"
+                            ? "var(--ciq-critical-bg)"
+                            : "var(--ciq-success-bg)",
+                        border: "1px solid var(--ciq-border)",
+                        borderRadius: "var(--ciq-radius-sm)",
+                        padding: "var(--ciq-space-3)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color:
+                            tab === "failed"
+                              ? "var(--ciq-critical)"
+                              : "var(--ciq-success)",
+                          marginBottom: "var(--ciq-space-1)",
+                        }}
+                      >
                         {tab === "applied"
                           ? "NEW VALUE (APPLIED)"
                           : s.status === "EDITED_APPROVED"
@@ -866,10 +841,18 @@ export default function SuggestionsReviewPage() {
                           value={draftText}
                           onChange={(e) => setDraftText(e.target.value)}
                           rows={4}
-                          style={{ width: "100%", padding: "6px", borderRadius: "4px", border: "1px solid #86efac", fontSize: "13px" }}
+                          style={{
+                            width: "100%",
+                            padding: "var(--ciq-space-2)",
+                            borderRadius: "var(--ciq-radius-sm)",
+                            border: "1px solid var(--ciq-border-strong)",
+                            background: "var(--ciq-surface)",
+                            color: "var(--ciq-text)",
+                            fontSize: "var(--ciq-text-sm)",
+                          }}
                         />
                       ) : (
-                        <div style={{ fontSize: "13px", whiteSpace: "pre-wrap" }}>
+                        <div style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text)", whiteSpace: "pre-wrap" }}>
                           {tab === "applied" ? s.historyNewValue : s.finalValue}
                         </div>
                       )}
@@ -877,22 +860,22 @@ export default function SuggestionsReviewPage() {
                   </div>
 
                   {tab === "pending" && diffSummary && (
-                    <div style={{ fontSize: "12px", color: "#4b5563", marginBottom: "6px" }}>
+                    <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-secondary)", marginBottom: "6px" }}>
                       <strong>Diff summary:</strong> {diffSummary}
                     </div>
                   )}
                   {tab === "pending" && s.explanation && (
-                    <div style={{ fontSize: "12px", color: "#616161", marginBottom: "6px" }}>
+                    <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)", marginBottom: "6px" }}>
                       <strong>Why:</strong> {s.explanation}
                     </div>
                   )}
                   {tab === "pending" && s.unsupportedClaims.length > 0 && (
-                    <div style={{ fontSize: "12px", color: "#92400e", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-warning)", marginBottom: "var(--ciq-space-2)" }}>
                       <strong>Verify before approving:</strong> {s.unsupportedClaims.join(", ")}
                     </div>
                   )}
                   {tab === "failed" && (
-                    <div style={{ fontSize: "13px", color: "#991b1b", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-critical)", marginBottom: "var(--ciq-space-2)" }}>
                       <strong>Why it failed:</strong>{" "}
                       {s.errorMessage || "Shopify did not accept this update. Please check the field value and try again."}
                     </div>

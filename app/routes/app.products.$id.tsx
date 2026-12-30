@@ -12,10 +12,11 @@ import {
 import { getFixActionForIssue } from "../services/issue-fix.server";
 import {
   ConfirmModal,
+  EmptyState,
+  IssueRow,
   PageHelpSection,
-  SeverityBadge,
+  ScoreGauge,
   formatFieldLabel,
-  formatScoreSummary,
 } from "../components/ui";
 import { SuggestionStatusBadge } from "../components/SuggestionStatusBadge";
 import {
@@ -148,10 +149,6 @@ export default function ProductDetailPage() {
   const [aiBatchError, setAiBatchError] = useState<string | null>(null);
   const [confirmBatchApply, setConfirmBatchApply] = useState(false);
 
-  const summary = formatScoreSummary(
-    product.healthScore,
-    product.openIssues.length,
-  );
   const totalIssuesEver = product.resolvedIssues.length + product.openIssues.length;
 
   const aiFixableFields = Array.from(
@@ -304,14 +301,18 @@ export default function ProductDetailPage() {
           onConfirm={handleApplyAllApproved}
           onCancel={() => setConfirmBatchApply(false)}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-2)" }}>
             {approvedSuggestions.map((s) => (
-              <div key={s.id} style={{ border: "1px solid #e5e7eb", borderRadius: "6px", padding: "8px", fontSize: "12px" }}>
-                <strong>{formatFieldLabel(s.fieldKey)}</strong>
-                <div style={{ color: "#6b7280" }}>
+              <div
+                key={s.id}
+                className="ciq-card ciq-card--subdued"
+                style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontSize: "var(--ciq-text-xs)" }}
+              >
+                <strong style={{ color: "var(--ciq-text)" }}>{formatFieldLabel(s.fieldKey)}</strong>
+                <div style={{ color: "var(--ciq-text-muted)" }}>
                   Before: {s.originalValue?.slice(0, 100) || "— (Empty)"}
                 </div>
-                <div style={{ color: "#065f46" }}>
+                <div style={{ color: "var(--ciq-success)" }}>
                   After: {s.finalValue.slice(0, 100)}
                 </div>
               </div>
@@ -340,23 +341,43 @@ export default function ProductDetailPage() {
       </s-section>
 
       <s-section heading="Product data score">
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: summary.bandColorVar }}>
-            {product.healthScore !== null ? `${product.healthScore} / 100` : "—"}
-          </div>
-          <div>
-            <div style={{ fontWeight: 600, color: summary.bandColorVar }}>{summary.label}</div>
-            <div style={{ fontSize: "13px", color: "#4b5563" }}>
-              {product.resolvedIssues.length} of {totalIssuesEver} issue
-              {totalIssuesEver === 1 ? "" : "s"} fixed
-            </div>
+        <div
+          className="ciq-card"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "var(--ciq-space-4)",
+          }}
+        >
+          <ScoreGauge
+            score={product.healthScore}
+            openIssueCount={product.openIssues.length}
+            size={84}
+            helpHref="/app/reports"
+            label="Product data score"
+          />
+          <div style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
+            <strong>
+              {product.resolvedIssues.length} of {totalIssuesEver}
+            </strong>{" "}
+            issue{totalIssuesEver === 1 ? "" : "s"} fixed
           </div>
         </div>
       </s-section>
 
       {aiBatchError && (
         <s-section>
-          <div style={{ background: "#fee2e2", color: "#991b1b", borderRadius: "6px", padding: "12px", fontSize: "13px" }}>
+          <div
+            style={{
+              background: "var(--ciq-critical-bg)",
+              color: "var(--ciq-critical)",
+              borderRadius: "var(--ciq-radius-sm)",
+              padding: "var(--ciq-space-3)",
+              fontSize: "var(--ciq-text-sm)",
+            }}
+          >
             {aiBatchError}
           </div>
         </s-section>
@@ -365,52 +386,35 @@ export default function ProductDetailPage() {
       <div id="fix-panel">
         <s-section heading={`Fix issues (${product.openIssues.length} open)`}>
           {product.openIssues.length === 0 ? (
-            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                <SeverityBadge severity="CLEAN" />
-                <span>No open issues for this product.</span>
-              </div>
-            </s-box>
+            <EmptyState
+              icon="check-circle"
+              message="No open issues for this product. It looks store-ready."
+            />
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-6)" }}>
               {groups
                 .filter((g) => g.items.length > 0)
                 .map((group) => (
                   <div key={group.key}>
-                    <h3 style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#1f2937" }}>
+                    <h3
+                      style={{
+                        margin: "0 0 var(--ciq-space-2) 0",
+                        fontSize: "var(--ciq-text-base)",
+                        color: "var(--ciq-text)",
+                      }}
+                    >
                       {group.title} ({group.items.length})
                     </h3>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-2)" }}>
                       {group.items.map((issue) => (
-                        <div
+                        <IssueRow
                           key={issue.id}
-                          style={{
-                            border: "1px solid #e1e3e5",
-                            borderRadius: "8px",
-                            padding: "14px",
-                            background: "#ffffff",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "12px",
-                          }}
-                        >
-                          <div style={{ maxWidth: "560px" }}>
-                            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "4px" }}>
-                              <SeverityBadge severity={issue.issueType} />
-                              <strong>{formatFieldLabel(issue.fieldKey)}</strong>
-                            </div>
-                            <p style={{ margin: "2px 0", fontSize: "14px", fontWeight: 500 }}>
-                              {issue.message}
-                            </p>
-                            <p style={{ margin: "2px 0", fontSize: "12px", color: "#4b5563" }}>
-                              Why it matters: {issue.whyFlagged}
-                            </p>
-                          </div>
-
-                          <div>
-                            {issue.fixAction.kind === "OPEN_SHOPIFY" && adminUrl ? (
+                          severity={issue.issueType}
+                          fieldLabel={formatFieldLabel(issue.fieldKey)}
+                          message={issue.message}
+                          reason={issue.whyFlagged}
+                          action={
+                            issue.fixAction.kind === "OPEN_SHOPIFY" && adminUrl ? (
                               <s-button href={adminUrl} target="_blank">
                                 Open in Shopify
                               </s-button>
@@ -436,9 +440,9 @@ export default function ProductDetailPage() {
                               >
                                 {issue.fixAction.buttonLabel}
                               </s-button>
-                            )}
-                          </div>
-                        </div>
+                            )
+                          }
+                        />
                       ))}
                     </div>
                   </div>
@@ -450,25 +454,32 @@ export default function ProductDetailPage() {
 
       {product.suggestions.length > 0 && (
         <s-section heading={`Drafts & approved items (${product.suggestions.length})`}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-2)" }}>
             {product.suggestions.map((s) => (
               <div
                 key={s.id}
+                className="ciq-card"
                 style={{
-                  border: "1px solid #e1e3e5",
-                  borderRadius: "6px",
-                  padding: "10px",
+                  padding: "var(--ciq-space-3)",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
                   flexWrap: "wrap",
-                  gap: "8px",
+                  gap: "var(--ciq-space-2)",
                 }}
               >
                 <div>
-                  <strong>{formatFieldLabel(s.fieldKey)}</strong>{" "}
+                  <strong style={{ color: "var(--ciq-text)" }}>
+                    {formatFieldLabel(s.fieldKey)}
+                  </strong>{" "}
                   <SuggestionStatusBadge status={s.status} />
-                  <div style={{ fontSize: "12px", color: "#4b5563", marginTop: "4px" }}>
+                  <div
+                    style={{
+                      fontSize: "var(--ciq-text-xs)",
+                      color: "var(--ciq-text-muted)",
+                      marginTop: "var(--ciq-space-1)",
+                    }}
+                  >
                     {s.finalValue.slice(0, 120)}
                     {s.finalValue.length > 120 ? "..." : ""}
                   </div>
