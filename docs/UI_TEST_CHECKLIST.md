@@ -62,4 +62,14 @@ npx.cmd shopify app dev --use-localhost -c local
 - [ ] **Product Detail**: Severity-grouped `#fix-panel`, **Fix all with AI**, `X of Y issues fixed` progress line, **Previous / Next product** buttons, preserved back-link filters.
 - [ ] **Bulk Optimization**: Pagination on product & approved lists, **ConfirmModal** before applying changes, friendly status badges.
 - [ ] **Settings**: Clearly shows **`Test mode: billing is not live`**, confirmation modal before plan switches, save toast.
-- [ ] **Accessibility**: Tab navigation shows clear blue `:focus-visible` outline; narrow widths do not overflow horizontally.
+- [ ] **Accessibility**: Tab navigation shows clear `:focus-visible` outline; narrow widths do not overflow horizontally.
+
+## 8. Visual Design Pass — Light Mode, Narrow Width & Keyboard (Stage 3)
+- [ ] **Token Consistency (Light Mode)**: Every screen (Home, Products and Issues, Product Detail, AI Suggestions, Bulk Optimization, Reports, Settings) uses neutral surfaces, ONE accent color, and semantic colors only for status badges/notices (zero rainbow charts, zero gradients).
+- [ ] **ScoreGauge Accessibility**: Circular score gauge on Home and Product Detail displays a visible text label (*Good* / *Needs work* / *Poor* / *Not scanned*) and has `role="img"` with a descriptive `aria-label` (never color alone).
+- [ ] **Reports Trend Chart**: Score trend SVG uses only `--ciq-accent` and neutral gray grid/label tokens.
+- [ ] **Settings Label**: Clearly shows the exact text **`Test mode: billing is not live`**.
+- [ ] **Narrow Width (e.g. 768px / 390px)**: No horizontal page scrolling on any screen; wide tables scroll inside their `.ciq-card` container; chips, tabs, and action buttons wrap cleanly.
+- [ ] **Keyboard Navigation**: Tab moves logically through tabs, filter chips, links, buttons, and modal controls; Escape closes `ConfirmModal` and `QuickFixModal`; every interactive control shows a clear `--ciq-focus-ring` outline.
+- [ ] **Reduced Motion**: With OS reduced-motion enabled, transitions and skeleton pulse respect `prefers-reduced-motion: reduce`.
+- [ ] **Embedded Theme Matrix**: Verified default `:root` stays light inside Shopify Admin Light even when the OS is set to Dark (no dark boxes on a white Admin iframe); `[data-ciq-theme="dark"]` tokens are documented in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).

@@ -155,70 +155,82 @@ export default function SettingsPage() {
       </s-section>
 
       <s-section heading="Catalog checks">
-        <Form method="post" style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <input type="hidden" name="intent" value="update_rules" />
-          <label htmlFor="settings-catalog-type" style={{ fontSize: "13px", fontWeight: 500 }}>
-            Store type:
-          </label>
-          <select
-            id="settings-catalog-type"
-            name="catalogType"
-            defaultValue={shop.catalogType}
-            style={{ padding: "7px 10px", borderRadius: "6px", border: "1px solid #c9cccf" }}
-          >
-            <option value="fashion">Fashion &amp; Apparel (includes size, color, material, fit checks)</option>
-            <option value="general">General Catalog (basic product checks only)</option>
-          </select>
-          <button
-            type="submit"
+        <div className="ciq-card">
+          <Form
+            method="post"
             style={{
-              padding: "7px 14px",
-              borderRadius: "6px",
-              border: "none",
-              background: "#1a1a1a",
-              color: "#ffffff",
-              cursor: "pointer",
+              display: "flex",
+              gap: "var(--ciq-space-3)",
+              alignItems: "center",
+              flexWrap: "wrap",
             }}
           >
-            Save
-          </button>
-        </Form>
+            <input type="hidden" name="intent" value="update_rules" />
+            <label
+              htmlFor="settings-catalog-type"
+              style={{ fontSize: "var(--ciq-text-sm)", fontWeight: 500, color: "var(--ciq-text)" }}
+            >
+              Store type:
+            </label>
+            <select
+              id="settings-catalog-type"
+              name="catalogType"
+              defaultValue={shop.catalogType}
+              style={{
+                padding: "var(--ciq-space-2) var(--ciq-space-3)",
+                borderRadius: "var(--ciq-radius-sm)",
+                border: "1px solid var(--ciq-border-strong)",
+                background: "var(--ciq-surface)",
+                color: "var(--ciq-text)",
+                fontSize: "var(--ciq-text-sm)",
+              }}
+            >
+              <option value="fashion">Fashion &amp; Apparel (includes size, color, material, fit checks)</option>
+              <option value="general">General Catalog (basic product checks only)</option>
+            </select>
+            <button type="submit" className="ciq-tab ciq-tab--active">
+              Save
+            </button>
+          </Form>
+        </div>
       </s-section>
 
       <s-section heading="AI usage this month">
-        <s-paragraph>
-          <strong>Current plan:</strong> {billing.plan.name} ($
-          {billing.plan.monthlyPriceUsd}/month)
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Products:</strong> {billing.usage.productCount} of{" "}
-          {billing.plan.maxProducts}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>AI requests used:</strong> {billing.usage.aiRequests} of{" "}
-          {billing.plan.maxAiRequestsPerMonth}
-        </s-paragraph>
-        <s-paragraph>
-          <strong>Fields drafted:</strong> {billing.usage.aiFieldsGenerated}
-        </s-paragraph>
+        <div className="ciq-card">
+          <s-paragraph>
+            <strong>Current plan:</strong> {billing.plan.name} ($
+            {billing.plan.monthlyPriceUsd}/month)
+          </s-paragraph>
+          <s-paragraph>
+            <strong>Products:</strong> {billing.usage.productCount} of{" "}
+            {billing.plan.maxProducts}
+          </s-paragraph>
+          <s-paragraph>
+            <strong>AI requests used:</strong> {billing.usage.aiRequests} of{" "}
+            {billing.plan.maxAiRequestsPerMonth}
+          </s-paragraph>
+          <s-paragraph>
+            <strong>Fields drafted:</strong> {billing.usage.aiFieldsGenerated}
+          </s-paragraph>
+        </div>
       </s-section>
 
       <s-section heading="Plans">
         <div
           style={{
-            background: "#fef3c7",
-            color: "#92400e",
-            border: "1px solid #fcd34d",
-            borderRadius: "8px",
-            padding: "10px 12px",
-            marginBottom: "12px",
-            fontSize: "13px",
+            background: "var(--ciq-warning-bg)",
+            color: "var(--ciq-warning)",
+            border: "1px solid var(--ciq-border)",
+            borderRadius: "var(--ciq-radius-md)",
+            padding: "var(--ciq-space-3) var(--ciq-space-4)",
+            marginBottom: "var(--ciq-space-3)",
+            fontSize: "var(--ciq-text-sm)",
             fontWeight: 600,
           }}
         >
           Test mode: billing is not live
         </div>
-        <p style={{ fontSize: "12px", color: "#4b5563", margin: "0 0 12px 0" }}>
+        <p style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)", margin: "0 0 var(--ciq-space-3) 0" }}>
           Switching plans here only tests app limits on your development store —
           you will not be charged.
         </p>
@@ -227,7 +239,7 @@ export default function SettingsPage() {
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-            gap: "12px",
+            gap: "var(--ciq-space-3)",
           }}
         >
           {plans.map((plan) => {
@@ -235,38 +247,34 @@ export default function SettingsPage() {
             return (
               <div
                 key={plan.id}
-                style={{
-                  border: isCurrent ? "2px solid #008060" : "1px solid #e1e3e5",
-                  borderRadius: "8px",
-                  padding: "14px",
-                  background: "#ffffff",
-                }}
+                className="ciq-card"
+                style={
+                  isCurrent
+                    ? { border: "2px solid var(--ciq-accent)" }
+                    : undefined
+                }
               >
-                <div style={{ fontWeight: 600, fontSize: "15px" }}>
+                <div style={{ fontWeight: 600, fontSize: "var(--ciq-text-base)", color: "var(--ciq-text)" }}>
                   {plan.name}
                 </div>
-                <div style={{ fontSize: "22px", fontWeight: 700, margin: "6px 0" }}>
+                <div style={{ fontSize: "22px", fontWeight: 700, margin: "6px 0", color: "var(--ciq-text)" }}>
                   ${plan.monthlyPriceUsd}
-                  <span style={{ fontSize: "12px", fontWeight: 400, color: "#4b5563" }}>
+                  <span style={{ fontSize: "var(--ciq-text-xs)", fontWeight: 400, color: "var(--ciq-text-muted)" }}>
                     /month
                   </span>
                 </div>
-                <p style={{ fontSize: "12px", color: "#4b5563", minHeight: "36px" }}>
+                <p style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-secondary)", minHeight: "36px" }}>
                   {plan.description}
                 </p>
                 <button
                   type="button"
                   disabled={isCurrent}
                   onClick={() => setConfirmPlan(plan)}
+                  className={isCurrent ? "ciq-tab" : "ciq-tab ciq-tab--active"}
                   style={{
                     width: "100%",
-                    padding: "7px 12px",
-                    borderRadius: "6px",
-                    border: isCurrent ? "1px solid #008060" : "none",
-                    background: isCurrent ? "#f0fdf4" : "#1a1a1a",
-                    color: isCurrent ? "#065f46" : "#ffffff",
+                    justifyContent: "center",
                     cursor: isCurrent ? "default" : "pointer",
-                    fontSize: "13px",
                   }}
                 >
                   {isCurrent ? "Current plan" : `Switch to ${plan.name}`}
