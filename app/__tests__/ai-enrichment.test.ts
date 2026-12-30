@@ -17,6 +17,7 @@ import {
 import {
   generateSuggestionsForProduct,
   generateValidatedEnrichment,
+  isNoOpSuggestion,
 } from "../services/ai-enrichment.server";
 import { runAiEnrichmentJob } from "../../jobs/ai-enrichment.job";
 
@@ -310,6 +311,55 @@ describe("AI enrichment persistence, scoping & batch job (PostgreSQL integration
       },
     });
     expect(openRows).toHaveLength(2);
+  });
+
+  it("skips no-op AI suggestions (trim, case, tag order) and saves field-specific explanations", async () => {
+    expect(isNoOpSuggestion("title", "Cotton Tee", "  cotton   tee ")).toBe(true);
+    expect(
+      isNoOpSuggestion("tags", "Winter, Sport, Accessory", "accessory, winter, sport"),
+    ).toBe(true);
+    expect(isNoOpSuggestion("tags", "Winter, Sport", "Winter, Summer")).toBe(false);
+
+    const noopProduct = await db.product.create({
+      data: {
+        shopId: shopAId,
+        shopifyProductId: "gid://shopify/Product/6003",
+        title: "Noop Tee",
+        descriptionText: "Everyday shirt.",
+        status: "ACTIVE",
+        tags: ["Accessory", "Sport", "Winter"],
+      },
+    });
+
+    const mock = new MockAIProvider(() =>
+      JSON.stringify({
+        ...VALID_PAYLOAD,
+        title: "  noop   tee ",
+        tags: ["winter", "accessory", "sport"],
+        description: "Clear everyday shirt built for daily comfort.",
+        fieldExplanations: {
+          description: "Expanded the Noop Tee description to be clearer for shoppers.",
+        },
+      }),
+    );
+
+    const res = await generateSuggestionsForProduct(shopAId, noopProduct.id, {
+      db,
+      provider: mock,
+      requestedFields: ["title", "tags", "description"],
+    });
+
+    expect(res.skippedNoOpFields.sort()).toEqual(["tags", "title"]);
+    expect(res.savedCount).toBe(1);
+
+    const saved = await db.aiSuggestion.findMany({
+      where: { shopId: shopAId, productId: noopProduct.id },
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].fieldKey).toBe("description");
+    expect(saved[0].explanation).toBe(
+      "Expanded the Noop Tee description to be clearer for shoppers.",
+    );
   });
 
   it("blocks cross-shop AI generation", async () => {

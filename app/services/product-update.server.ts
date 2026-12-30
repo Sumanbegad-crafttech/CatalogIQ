@@ -451,6 +451,18 @@ export async function applyApprovedSuggestion(
       if (localProduct) {
         const evalRes = evaluateProductRules(mapDbProductToAuditInput(localProduct));
         const newScore = calculateProductScore(evalRes);
+        const failingCodes = evalRes.issues.map((i) => i.ruleCode);
+        await db.auditIssue.updateMany({
+          where: {
+            shopId,
+            productId: localProduct.id,
+            status: "OPEN",
+            ...(failingCodes.length > 0
+              ? { issueCode: { notIn: failingCodes } }
+              : {}),
+          },
+          data: { status: "RESOLVED", resolvedAt: now },
+        });
         await db.product.updateMany({
           where: { id: localProduct.id, shopId },
           data: { healthScore: newScore },

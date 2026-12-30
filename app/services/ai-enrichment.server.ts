@@ -172,8 +172,83 @@ export interface GenerateSuggestionsResult {
   savedCount: number;
   suggestionIds: string[];
   skippedFields: string[];
+  skippedNoOpFields: string[];
   repaired: boolean;
   unsupportedFields: string[];
+}
+
+/**
+ * Normalizes a field value for equality comparison (trim, lowercase, collapse spaces;
+ * for tags, splits on commas, trims, deduplicates, and sorts alphabetically).
+ */
+export function normalizeSuggestionValue(
+  fieldKey: string,
+  value: string | null | undefined,
+): string {
+  if (value === null || value === undefined) return "";
+  const cleaned = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (fieldKey === "tags") {
+    return Array.from(
+      new Set(
+        cleaned
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ),
+    )
+      .sort()
+      .join(", ");
+  }
+  return cleaned;
+}
+
+export function isNoOpSuggestion(
+  fieldKey: string,
+  originalValue: string | null | undefined,
+  suggestedValue: string | null | undefined,
+): boolean {
+  return (
+    normalizeSuggestionValue(fieldKey, originalValue) ===
+    normalizeSuggestionValue(fieldKey, suggestedValue)
+  );
+}
+
+const FIELD_HUMAN_LABELS: Record<string, string> = {
+  title: "title",
+  description: "description",
+  highlights: "highlights",
+  seoTitle: "search title",
+  seoDescription: "search description",
+  tags: "tags",
+  color: "color",
+  material: "material",
+  fit: "fit",
+  pattern: "pattern",
+};
+
+function buildFieldExplanation(
+  productTitle: string,
+  fieldKey: string,
+  originalValue: string | null,
+  suggestedValue: string,
+  aiFieldExplanation?: string,
+): string {
+  const provided = aiFieldExplanation?.trim();
+  if (provided) return provided;
+
+  const label = FIELD_HUMAN_LABELS[fieldKey] ?? fieldKey;
+  const orig = originalValue?.trim() ?? "";
+  const next = suggestedValue.trim();
+
+  if (!orig) {
+    return `Added a ${label} for "${productTitle}" using only existing product details (${next.length} chars).`;
+  }
+  if (fieldKey === "tags") {
+    const oldCount = orig.split(",").filter((t) => t.trim()).length;
+    const newCount = next.split(",").filter((t) => t.trim()).length;
+    return `Updated tags for "${productTitle}" (${oldCount} → ${newCount} tags) to make filtering and discovery cleaner.`;
+  }
+  return `Rewrote the ${label} for "${productTitle}" (${orig.length} → ${next.length} chars) for clearer, more complete product details.`;
 }
 
 /**
@@ -232,6 +307,7 @@ export async function generateSuggestionsForProduct(
       savedCount: 0,
       suggestionIds: [],
       skippedFields,
+      skippedNoOpFields: [],
       repaired: false,
       unsupportedFields: [],
     };
@@ -267,13 +343,38 @@ export async function generateSuggestionsForProduct(
   );
 
   const output = validated.data;
+  const skippedNoOpFields: string[] = [];
   const rowsToCreate: Array<{
+    fieldKey: string;
+    originalValue: string | null;
+    suggestedValue: string;
+    explanation: string;
+    evidenceStatus: EvidenceStatus;
+    evidenceMetadata: object;
+  }> = [];
+
+  const pushIfChanged = (row: {
     fieldKey: string;
     originalValue: string | null;
     suggestedValue: string;
     evidenceStatus: EvidenceStatus;
     evidenceMetadata: object;
-  }> = [];
+  }) => {
+    if (isNoOpSuggestion(row.fieldKey, row.originalValue, row.suggestedValue)) {
+      skippedNoOpFields.push(row.fieldKey);
+      return;
+    }
+    rowsToCreate.push({
+      ...row,
+      explanation: buildFieldExplanation(
+        product.title,
+        row.fieldKey,
+        row.originalValue,
+        row.suggestedValue,
+        output.fieldExplanations?.[row.fieldKey],
+      ),
+    });
+  };
 
   const maybePushTextField = (
     fieldKey: EnrichableField,
@@ -288,7 +389,7 @@ export async function generateSuggestionsForProduct(
     const evidenceStatus: EvidenceStatus =
       unsupportedClaims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED";
 
-    rowsToCreate.push({
+    pushIfChanged({
       fieldKey,
       originalValue,
       suggestedValue,
@@ -305,7 +406,7 @@ export async function generateSuggestionsForProduct(
   if (fieldsToGenerate.includes("highlights") && output.highlights.length > 0) {
     const joined = output.highlights.map((h) => `• ${h}`).join("\n");
     const claims = detectUnsupportedClaims(joined, promptInput);
-    rowsToCreate.push({
+    pushIfChanged({
       fieldKey: "highlights",
       originalValue: null,
       suggestedValue: joined,
@@ -322,7 +423,7 @@ export async function generateSuggestionsForProduct(
   if (fieldsToGenerate.includes("tags") && output.tags.length > 0) {
     const joinedTags = output.tags.join(", ");
     const claims = detectUnsupportedClaims(joinedTags, promptInput);
-    rowsToCreate.push({
+    pushIfChanged({
       fieldKey: "tags",
       originalValue: product.tags.length > 0 ? product.tags.join(", ") : null,
       suggestedValue: joinedTags,
@@ -340,7 +441,7 @@ export async function generateSuggestionsForProduct(
     const evidenceStatus: EvidenceStatus =
       !attr.evidence || claims.length > 0 ? "NEEDS_CONFIRMATION" : "SUPPORTED";
 
-    rowsToCreate.push({
+    pushIfChanged({
       fieldKey: attrKey,
       originalValue: null,
       suggestedValue: attr.value,
@@ -361,7 +462,7 @@ export async function generateSuggestionsForProduct(
         fieldKey: row.fieldKey,
         originalValue: row.originalValue,
         suggestedValue: row.suggestedValue,
-        explanation: output.explanation,
+        explanation: row.explanation,
         evidenceMetadata: row.evidenceMetadata,
         evidenceStatus: row.evidenceStatus,
         status: "PENDING",
@@ -412,6 +513,7 @@ export async function generateSuggestionsForProduct(
     savedCount: suggestionIds.length,
     suggestionIds,
     skippedFields,
+    skippedNoOpFields,
     repaired: validated.repaired,
     unsupportedFields: output.unsupportedFields,
   };

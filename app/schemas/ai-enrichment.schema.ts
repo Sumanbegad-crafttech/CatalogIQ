@@ -42,6 +42,9 @@ export const AiEnrichmentOutputSchema = z
     attributes: AiAttributesSchema,
     unsupportedFields: z.array(z.string().trim().min(1).max(60)).default([]),
     explanation: z.string().trim().min(3).max(600),
+    fieldExplanations: z
+      .record(z.string(), z.string().trim().min(3).max(300))
+      .optional(),
   })
   .strict();
 

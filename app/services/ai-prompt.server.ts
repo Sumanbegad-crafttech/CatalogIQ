@@ -48,7 +48,10 @@ REQUIRED JSON SHAPE (no extra keys allowed):
     "pattern": { "value": string | null, "evidence": "title" | "description" | "variant_option" | "tag" | "metafield" | "merchant_input" | null }
   },
   "unsupportedFields": string[],
-  "explanation": string
+  "explanation": string,
+  "fieldExplanations": {
+    "<fieldKey>": "1-2 short lines specific to this product and field: what changed and why"
+  }
 }`;
 
 export function buildEnrichmentPrompt(

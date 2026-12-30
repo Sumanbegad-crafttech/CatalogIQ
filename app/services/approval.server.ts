@@ -411,10 +411,46 @@ export async function listSuggestionsByTab(
     }),
   ]);
 
+  const isSameNormalized = (
+    fieldKey: string,
+    a: string | null | undefined,
+    b: string | null | undefined,
+  ) => {
+    const norm = (val: string | null | undefined) => {
+      const cleaned = (val ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (fieldKey === "tags") {
+        return Array.from(
+          new Set(
+            cleaned
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean),
+          ),
+        )
+          .sort()
+          .join(", ");
+      }
+      return cleaned;
+    };
+    return norm(a) === norm(b);
+  };
+
+  const visibleItems =
+    filters.tab === "pending"
+      ? items.filter(
+          (item) =>
+            !isSameNormalized(
+              item.fieldKey,
+              item.originalValue,
+              item.suggestedValue,
+            ),
+        )
+      : items;
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return {
-    items,
+    items: visibleItems,
     totalCount,
     page,
     pageSize,
