@@ -29,6 +29,7 @@ import {
   getConfiguredAIProvider,
   type AIProvider,
 } from "./ai-provider.server";
+import { assertAiRequestLimit, PlanLimitError } from "./billing.server";
 
 export interface UsageAllowanceResult {
   allowed: boolean;
@@ -36,16 +37,25 @@ export interface UsageAllowanceResult {
 }
 
 /**
- * Allowance check hook before every AI request.
- * Phase 9 will enforce plan-based monthly limits here on the server.
+ * Server-enforced AI allowance check before every AI request.
+ * Cannot be bypassed by calling routes, actions, or jobs directly.
  */
 export async function checkAiUsageAllowance(
   shopId: string,
+  db: PrismaClient = defaultDb,
 ): Promise<UsageAllowanceResult> {
   if (!shopId) {
     return { allowed: false, reason: "Missing authenticated shop." };
   }
-  return { allowed: true };
+  try {
+    await assertAiRequestLimit(shopId, 1, db);
+    return { allowed: true };
+  } catch (err) {
+    if (err instanceof PlanLimitError) {
+      return { allowed: false, reason: err.message };
+    }
+    throw err;
+  }
 }
 
 function getBillingPeriodBounds(now = new Date()): {
@@ -181,7 +191,7 @@ export async function generateSuggestionsForProduct(
   const db = options.db ?? defaultDb;
   const requestedFields = options.requestedFields ?? DEFAULT_ENRICHABLE_FIELDS;
 
-  const allowance = await checkAiUsageAllowance(shopId);
+  const allowance = await checkAiUsageAllowance(shopId, db);
   if (!allowance.allowed) {
     throw new AIProviderError(
       "PROVIDER_ERROR",

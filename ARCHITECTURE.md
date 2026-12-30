@@ -44,8 +44,12 @@ Shopify Admin (Merchant Browser)
                           ├── product-update.server.ts (field-specific 2026-10 mutations, UpdateHistory, idempotency, score recalc)
                           ├── jobs/bulk-update.job.ts (BULK_UPDATE batch job with per-item partial failure reporting)
                           └── app.bulk.tsx (batch enrich + apply approved changes + recent update results)
-                    └── [Upcoming Phases]
-                          ├── Phase 9: Reports, usage limits & Shopify billing
+                    └── Phase 9 (Active):
+                          ├── reporting.server.ts (metrics, score trend, scan/update history from DB)
+                          ├── billing.server.ts (configurable plans, UsageRecord totals, server-enforced limits)
+                          ├── app.reports.tsx (summary metrics, SVG score trend chart, histories)
+                          └── app.settings.tsx (store/sync status, rules config, usage, plan switcher)
+                    └── [Upcoming Phase]
                           └── Phase 10: Security review, privacy compliance & launch prep
 ```
 

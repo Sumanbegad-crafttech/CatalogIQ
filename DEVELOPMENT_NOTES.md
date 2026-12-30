@@ -90,3 +90,9 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
   - `color`, `material`, `fit`, `pattern` → `metafieldsSet(metafields: [{ ownerId, namespace: "custom", key, type: "single_line_text_field", value }])`
 - **Safety order:** Before every write, re-checks `APPROVED` / `EDITED_APPROVED` status (skipping `APPLIED` idempotently), verifies `shopId`, validates final value (edited wins), fetches live Shopify `previousValue`, writes via throttle-aware `executeShopifyGraphQL`, saves `UpdateHistory`, reconciles local product copy, and recalculates `healthScore`.
 - **Manual test script:** `docs/MANUAL_TEST_PHASE8.md` covers single-product apply first, then bulk update on the dev store.
+
+## Phase 9 Notes (2026-12-30)
+
+- **Reports:** `app/services/reporting.server.ts` computes every metric strictly from stored PostgreSQL rows (`AuditScan`, `AuditIssue`, `AiSuggestion`, `UpdateHistory`). No ranking/sales promises anywhere. Score trend chart uses clean inline SVG (zero extra chart bundle bloat).
+- **Plans & pricing hypotheses:** Configurable constants in `app/services/billing.server.ts` (`CATALOGIQ_PLANS`: `FREE` \$0/50 products/25 AI reqs, `STARTER` \$19/500/300, `GROWTH` \$49/2,500/1,500, `BUSINESS` \$99/10,000/5,000). Dev-store test mode updates `Subscription` and `Shop.plan`; production should wire Shopify Billing API / Managed Pricing before live launch.
+- **Server-side enforcement:** `assertAiRequestLimit` is enforced directly inside `ai-enrichment.server.ts` (`checkAiUsageAllowance`), so direct calls to routes, actions, or jobs cannot bypass plan limits. `assertProductLimit` is exported and tested for scan/import limit checks.
