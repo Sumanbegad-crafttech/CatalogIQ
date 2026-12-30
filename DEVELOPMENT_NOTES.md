@@ -55,3 +55,10 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Scoring formula:** Documented in `docs/SCORING.md` — weighted passed checks divided by weighted applicable checks × 100 (1 decimal place); catalog score is the arithmetic mean of product scores. No ranking or sales claims anywhere.
 - **Re-scan resolution:** On re-scan, previously `OPEN` issues whose rules now pass are updated to `status = "RESOLVED"` with `resolvedAt` timestamp, preserving full audit history without creating duplicate open issues.
 - **Background job:** Added `jobs/audit.job.ts` (`CATALOG_AUDIT`) using the Phase 3 `JobQueue` interface and registered it in `jobs/worker.ts`.
+
+## Phase 5 Notes (2026-12-30)
+
+- **Navigation:** Added full embedded `<s-app-nav>` links in `app/routes/app.tsx` (`Dashboard`, `Products / Audit`, `AI Suggestions`, `Bulk Optimization`, `Reports`, `Settings`). Routes for Phases 6–9 render clean Coming soon empty states and still require `requireShop(request)`.
+- **No fake numbers:** All Dashboard metrics are queried strictly from PostgreSQL scoped by `shopId` via `app/services/dashboard.server.ts`. Empty states display when 0 products/scans exist.
+- **First-run onboarding:** Shown only when `!shop.onboardingCompleted && totalProducts === 0 && scanHistory.length === 0`. Clicking **Start first scan** persists `catalogType` (default `fashion`), marks `onboardingCompleted = true`, and enqueues the product import job.
+- **Manual UI checklist:** Added `docs/UI_TEST_CHECKLIST.md` for verifying all screens inside Shopify Admin.

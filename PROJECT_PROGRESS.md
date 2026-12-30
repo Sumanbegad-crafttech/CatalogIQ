@@ -20,8 +20,8 @@
   - Test products CSV, GraphQL paginated + bulk import, queue interface + in-process fallback, product webhooks, idempotent sync, minimal Sync UI
 - [x] **Phase 4 — Audit and scoring engine**
   - Pure deterministic rules (common, variants, apparel), scoring engine, `docs/SCORING.md`, audit job & unit/integration tests
-- [ ] **Phase 5 — Dashboard and audit UI**
-  - Embedded Polaris navigation, onboarding, dashboard, products/audit filters, product detail, scan progress/history
+- [x] **Phase 5 — Dashboard and audit UI**
+  - Embedded Polaris navigation, onboarding, dashboard, products/audit filters, product detail, scan progress/history, `docs/UI_TEST_CHECKLIST.md`
 - [ ] **Phase 6 — AI enrichment service**
   - Provider abstraction, Zod schemas, prompt builder, unsupported-claim flagging, `PENDING` suggestions, usage tracking
 - [ ] **Phase 7 — Review and approval UI**

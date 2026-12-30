@@ -25,8 +25,13 @@ Shopify Admin (Merchant Browser)
                           ├── scoring.server.ts (weighted product & catalog scores — docs/SCORING.md)
                           ├── audit.server.ts (shop-scoped AuditScan runner, resolves fixed issues)
                           └── jobs/audit.job.ts (CATALOG_AUDIT background job)
+                    └── Phase 5 (Active):
+                          ├── dashboard.server.ts (real DB metrics, filtered products, Admin URL helper)
+                          ├── app._index.tsx (onboarding, health overview, live job progress, scan history)
+                          ├── app.products._index.tsx (search, filters, severity badges, pagination)
+                          ├── app.products.$id.tsx (detail view, Rule badges, resolved history, Admin link)
+                          └── Coming soon routes: /app/suggestions, /app/bulk, /app/reports, /app/settings
                     └── [Upcoming Phases]
-                          ├── Phase 5: Dashboard & audit Polaris UI
                           ├── Phase 6: Server-side AI provider abstraction
                           └── Phase 8: Field-specific Shopify product update service
 ```
