@@ -259,6 +259,59 @@ describe("AI enrichment persistence, scoping & batch job (PostgreSQL integration
     expect(usage.some((u) => u.usageType === "AI_FIELDS_GENERATED")).toBe(true);
   });
 
+  it("skips fields with open suggestions (no AI call) and deduplicates requestedFields", async () => {
+    const dedupeProduct = await db.product.create({
+      data: {
+        shopId: shopAId,
+        shopifyProductId: "gid://shopify/Product/6002",
+        title: "Dedupe Test Tee",
+        descriptionText: "Short tee.",
+        status: "ACTIVE",
+        tags: ["tee"],
+      },
+    });
+
+    const spyGenerate = vi.fn().mockResolvedValue({
+      rawText: JSON.stringify(VALID_PAYLOAD),
+      provider: "mock",
+      model: "mock-v1",
+      tokensUsed: 100,
+    });
+    const spyProvider = {
+      name: "mock",
+      model: "mock-v1",
+      generateStructured: spyGenerate,
+    };
+
+    const first = await generateSuggestionsForProduct(shopAId, dedupeProduct.id, {
+      db,
+      provider: spyProvider,
+      requestedFields: ["title", "title", "description", "description"],
+    });
+    expect(spyGenerate).toHaveBeenCalledTimes(1);
+    expect(first.savedCount).toBe(2);
+    expect(first.skippedFields).toEqual([]);
+
+    // Second run with the same fields must skip both and NOT call the AI provider
+    const second = await generateSuggestionsForProduct(shopAId, dedupeProduct.id, {
+      db,
+      provider: spyProvider,
+      requestedFields: ["title", "description"],
+    });
+    expect(spyGenerate).toHaveBeenCalledTimes(1);
+    expect(second.savedCount).toBe(0);
+    expect(second.skippedFields).toEqual(["title", "description"]);
+
+    const openRows = await db.aiSuggestion.findMany({
+      where: {
+        shopId: shopAId,
+        productId: dedupeProduct.id,
+        status: { in: ["PENDING", "APPROVED", "EDITED_APPROVED"] },
+      },
+    });
+    expect(openRows).toHaveLength(2);
+  });
+
   it("blocks cross-shop AI generation", async () => {
     const mock = new MockAIProvider(() => JSON.stringify(VALID_PAYLOAD));
     await expect(

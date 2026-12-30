@@ -171,6 +171,7 @@ export interface GenerateSuggestionsResult {
   productId: string;
   savedCount: number;
   suggestionIds: string[];
+  skippedFields: string[];
   repaired: boolean;
   unsupportedFields: string[];
 }
@@ -189,7 +190,8 @@ export async function generateSuggestionsForProduct(
   }
 
   const db = options.db ?? defaultDb;
-  const requestedFields = options.requestedFields ?? DEFAULT_ENRICHABLE_FIELDS;
+  const rawFields = options.requestedFields ?? DEFAULT_ENRICHABLE_FIELDS;
+  const requestedFields = Array.from(new Set(rawFields));
 
   const allowance = await checkAiUsageAllowance(shopId, db);
   if (!allowance.allowed) {
@@ -208,6 +210,31 @@ export async function generateSuggestionsForProduct(
 
   if (!product) {
     throw new Error("Product not found for authenticated shop.");
+  }
+
+  // Skip fields that already have an open suggestion (PENDING/APPROVED/EDITED_APPROVED)
+  const existingOpen = await db.aiSuggestion.findMany({
+    where: {
+      shopId,
+      productId: product.id,
+      fieldKey: { in: requestedFields },
+      status: { in: ["PENDING", "APPROVED", "EDITED_APPROVED"] },
+    },
+    select: { fieldKey: true },
+  });
+  const openFieldSet = new Set(existingOpen.map((s) => s.fieldKey));
+  const fieldsToGenerate = requestedFields.filter((f) => !openFieldSet.has(f));
+  const skippedFields = requestedFields.filter((f) => openFieldSet.has(f));
+
+  if (fieldsToGenerate.length === 0) {
+    return {
+      productId: product.id,
+      savedCount: 0,
+      suggestionIds: [],
+      skippedFields,
+      repaired: false,
+      unsupportedFields: [],
+    };
   }
 
   const promptInput: PromptProductInput = {
@@ -235,7 +262,7 @@ export async function generateSuggestionsForProduct(
   const validated = await generateValidatedEnrichment(
     provider,
     promptInput,
-    requestedFields,
+    fieldsToGenerate,
     options.instructions,
   );
 
@@ -253,7 +280,7 @@ export async function generateSuggestionsForProduct(
     originalValue: string | null,
     suggestedValue: string | null,
   ) => {
-    if (!requestedFields.includes(fieldKey) || !suggestedValue) return;
+    if (!fieldsToGenerate.includes(fieldKey) || !suggestedValue) return;
     const unsupportedClaims = detectUnsupportedClaims(
       suggestedValue,
       promptInput,
@@ -275,7 +302,7 @@ export async function generateSuggestionsForProduct(
 
   maybePushTextField("title", product.title, output.title);
   maybePushTextField("description", product.descriptionText, output.description);
-  if (requestedFields.includes("highlights") && output.highlights.length > 0) {
+  if (fieldsToGenerate.includes("highlights") && output.highlights.length > 0) {
     const joined = output.highlights.map((h) => `• ${h}`).join("\n");
     const claims = detectUnsupportedClaims(joined, promptInput);
     rowsToCreate.push({
@@ -292,7 +319,7 @@ export async function generateSuggestionsForProduct(
     product.seoDescription,
     output.seoDescription,
   );
-  if (requestedFields.includes("tags") && output.tags.length > 0) {
+  if (fieldsToGenerate.includes("tags") && output.tags.length > 0) {
     const joinedTags = output.tags.join(", ");
     const claims = detectUnsupportedClaims(joinedTags, promptInput);
     rowsToCreate.push({
@@ -305,7 +332,7 @@ export async function generateSuggestionsForProduct(
   }
 
   for (const attrKey of ["color", "material", "fit", "pattern"] as const) {
-    if (!requestedFields.includes(attrKey)) continue;
+    if (!fieldsToGenerate.includes(attrKey)) continue;
     const attr = output.attributes[attrKey];
     if (!attr.value) continue;
 
@@ -384,6 +411,7 @@ export async function generateSuggestionsForProduct(
     productId: product.id,
     savedCount: suggestionIds.length,
     suggestionIds,
+    skippedFields,
     repaired: validated.repaired,
     unsupportedFields: output.unsupportedFields,
   };

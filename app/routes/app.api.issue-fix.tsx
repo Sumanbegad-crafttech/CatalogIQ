@@ -130,7 +130,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return Response.json({
         ok: true,
         intent,
-        message: `Generated ${created.length} draft suggestion(s) for review.`,
+        message:
+          created.length === 0 && res.skippedFields.length > 0
+            ? `Skipped ${res.skippedFields.length} field(s) that already have open suggestions.`
+            : res.skippedFields.length > 0
+              ? `Generated ${created.length} draft suggestion(s); skipped ${res.skippedFields.length} already open.`
+              : `Generated ${created.length} draft suggestion(s) for review.`,
+        skippedFields: res.skippedFields,
         suggestions: created.map((s) => ({
           id: s.id,
           fieldKey: s.fieldKey,

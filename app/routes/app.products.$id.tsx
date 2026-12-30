@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -146,6 +146,7 @@ export default function ProductDetailPage() {
 
   const [quickFixIssue, setQuickFixIssue] = useState<QuickFixIssueItem | null>(null);
   const [aiBatchBusy, setAiBatchBusy] = useState(false);
+  const aiBatchInFlightRef = useRef(false);
   const [aiBatchError, setAiBatchError] = useState<string | null>(null);
   const [confirmBatchApply, setConfirmBatchApply] = useState(false);
 
@@ -204,7 +205,8 @@ export default function ProductDetailPage() {
   };
 
   const handleFixAllWithAI = async () => {
-    if (aiFixableFields.length === 0) return;
+    if (aiFixableFields.length === 0 || aiBatchInFlightRef.current) return;
+    aiBatchInFlightRef.current = true;
     setAiBatchBusy(true);
     setAiBatchError(null);
     try {
@@ -230,6 +232,7 @@ export default function ProductDetailPage() {
     } catch {
       setAiBatchError("Network error while generating suggestions. Please try again.");
     } finally {
+      aiBatchInFlightRef.current = false;
       setAiBatchBusy(false);
     }
   };
