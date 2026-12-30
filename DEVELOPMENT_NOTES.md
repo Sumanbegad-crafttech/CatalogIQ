@@ -72,3 +72,9 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Usage tracking:** Writes `UsageRecord` rows (`AI_REQUEST`, `AI_FIELDS_GENERATED`, `AI_TOKENS`) and runs through `checkAiUsageAllowance` hook (Phase 9 enforces plan limits).
 - **Prompt docs:** Exact prompt templates documented in `docs/AI_PROMPTS.md`.
 - **Gemini model update (2026-12-30):** Google retired `gemini-2.5-flash` for new users (HTTP 404). Updated default model in `.env`, `.env.example`, and `app/services/ai-provider.server.ts` to `gemini-3.5-flash-lite`. Also added sanitized provider error messages in `GeminiProvider` and surfaced AI job errors directly on `app/routes/app.products.$id.tsx`.
+
+## Phase 7 Notes (2026-12-30)
+
+- **Explicit state machine:** `app/services/approval.server.ts` enforces `PENDING -> APPROVED | EDITED_APPROVED | REJECTED` inside a Prisma transaction. Invalid transitions (e.g., from `REJECTED` or `APPLIED`) are rejected on the server with `ApprovalTransitionError`.
+- **Edited value precedence:** `getFinalApprovedValue()` always returns `ApprovalRecord.editedValue` for `EDITED_APPROVED` suggestions and `null` for any non-approved status so Phase 8 cannot accidentally apply rejected or unreviewed suggestions.
+- **No Shopify writes yet:** Approving suggestions updates only PostgreSQL (`AiSuggestion` and `ApprovalRecord`). Actual Shopify writes start in Phase 8.

@@ -24,7 +24,7 @@
   - Embedded Polaris navigation, onboarding, dashboard, products/audit filters, product detail, scan progress/history, `docs/UI_TEST_CHECKLIST.md`
 - [x] **Phase 6 — AI enrichment service**
   - Provider abstraction, Zod schemas, prompt builder, unsupported-claim flagging, `PENDING` suggestions, usage tracking, `docs/AI_PROMPTS.md`
-- [ ] **Phase 7 — Review and approval UI**
+- [x] **Phase 7 — Review and approval UI**
   - Explicit state machine (`approval.server.ts`), side-by-side review, approve / edit & approve / reject, bulk actions
 - [ ] **Phase 8 — Shopify update service and bulk optimization**
   - Field-specific Admin GraphQL mutations, history/idempotency, single-product apply, bulk optimization job

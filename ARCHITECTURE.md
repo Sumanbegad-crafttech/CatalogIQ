@@ -37,8 +37,10 @@ Shopify Admin (Merchant Browser)
                           ├── ai-prompt.server.ts (system/repair prompt builder, unsupported-claim post-check)
                           ├── ai-enrichment.server.ts (PENDING suggestions, usage records — NO Shopify writes)
                           └── jobs/ai-enrichment.job.ts (AI_ENRICHMENT batch job)
+                    └── Phase 7 (Active):
+                          ├── approval.server.ts (explicit PENDING -> APPROVED | EDITED_APPROVED | REJECTED state machine)
+                          └── app.suggestions.tsx (side-by-side review, inline editor, diff summary, bulk approve/reject)
                     └── [Upcoming Phases]
-                          ├── Phase 7: Review & approval UI
                           └── Phase 8: Field-specific Shopify product update service
 ```
 
