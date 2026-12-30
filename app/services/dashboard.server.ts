@@ -190,7 +190,14 @@ export async function getFilteredProducts(
       include: {
         auditIssues: {
           where: { status: "OPEN" },
-          select: { issueType: true, issueCode: true },
+          select: {
+            id: true,
+            issueType: true,
+            issueCode: true,
+            fieldKey: true,
+            message: true,
+            whyFlagged: true,
+          },
         },
         _count: {
           select: { variants: true, images: true },
@@ -215,6 +222,7 @@ export async function getFilteredProducts(
 
       return {
         id: p.id,
+        shopifyProductId: p.shopifyProductId,
         title: p.title,
         status: p.status,
         productType: p.productType,
@@ -226,6 +234,7 @@ export async function getFilteredProducts(
         warningCount,
         suggestionCount,
         totalOpenIssues: p.auditIssues.length,
+        openIssues: p.auditIssues,
       };
     }),
     totalCount,
