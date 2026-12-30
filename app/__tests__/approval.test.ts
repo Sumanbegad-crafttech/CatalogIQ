@@ -7,7 +7,10 @@ import {
   applyBulkSuggestionDecision,
   applySuggestionDecision,
   getFinalApprovedValue,
+  getSuggestionTabCounts,
   isSuggestionReadyToApply,
+  listSuggestionsByTab,
+  moveSuggestionBackToPending,
 } from "../services/approval.server";
 
 describe("Approval state machine & shop isolation (PostgreSQL integration)", () => {
@@ -230,5 +233,95 @@ describe("Approval state machine & shop isolation (PostgreSQL integration)", () 
     );
     expect(bulk.succeeded).toBe(1);
     expect(bulk.failed).toBe(1);
+  });
+
+  it("supports explicit REJECTED -> PENDING restore and APPROVED -> PENDING move back", async () => {
+    const rej = await db.aiSuggestion.create({
+      data: {
+        shopId: shopAId,
+        productId: productAId,
+        fieldKey: "color",
+        suggestedValue: "Blue",
+        status: "REJECTED",
+        reviewedAt: new Date(),
+      },
+    });
+
+    const restored = await moveSuggestionBackToPending(
+      shopAId,
+      rej.id,
+      ["REJECTED"],
+      db,
+    );
+    expect(restored.status).toBe("PENDING");
+    expect(restored.reviewedAt).toBeNull();
+    // Restored suggestion is PENDING, NOT directly applicable
+    expect(isSuggestionReadyToApply(restored.status)).toBe(false);
+
+    const app = await db.aiSuggestion.create({
+      data: {
+        shopId: shopAId,
+        productId: productAId,
+        fieldKey: "material",
+        suggestedValue: "Linen",
+        status: "APPROVED",
+      },
+    });
+    const movedBack = await moveSuggestionBackToPending(
+      shopAId,
+      app.id,
+      ["APPROVED", "EDITED_APPROVED"],
+      db,
+    );
+    expect(movedBack.status).toBe("PENDING");
+
+    // APPLIED cannot be moved back to PENDING
+    const applied = await db.aiSuggestion.create({
+      data: {
+        shopId: shopAId,
+        productId: productAId,
+        fieldKey: "title",
+        suggestedValue: "Applied Title",
+        status: "APPLIED",
+      },
+    });
+    await expect(
+      moveSuggestionBackToPending(shopAId, applied.id, ["REJECTED", "APPROVED"], db),
+    ).rejects.toBeInstanceOf(ApprovalTransitionError);
+
+    // Cross-shop restore rejected
+    const shopBSug = await db.aiSuggestion.create({
+      data: {
+        shopId: shopBId,
+        productId: productBId,
+        fieldKey: "title",
+        suggestedValue: "Shop B Rejected",
+        status: "REJECTED",
+      },
+    });
+    await expect(
+      moveSuggestionBackToPending(shopAId, shopBSug.id, ["REJECTED"], db),
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+  });
+
+  it("returns only shop-scoped approved items in Approved tab and accurate live counts", async () => {
+    const approvedTab = await listSuggestionsByTab(
+      shopAId,
+      { tab: "approved" },
+      db,
+    );
+    expect(approvedTab.items.length).toBeGreaterThan(0);
+    expect(
+      approvedTab.items.every(
+        (i) =>
+          i.shopId === shopAId &&
+          (i.status === "APPROVED" || i.status === "EDITED_APPROVED"),
+      ),
+    ).toBe(true);
+
+    const counts = await getSuggestionTabCounts(shopAId, db);
+    expect(counts.approved).toBe(approvedTab.totalCount);
+    expect(counts.applied).toBeGreaterThan(0);
+    expect(counts.rejected).toBeGreaterThan(0);
   });
 });

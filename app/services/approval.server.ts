@@ -3,6 +3,7 @@ import type {
   ApprovalDecision,
   ApprovalRecord,
   AiSuggestion,
+  Prisma,
   PrismaClient,
   SuggestionStatus,
 } from "@prisma/client";
@@ -24,10 +25,40 @@ export class SuggestionNotFoundError extends Error {
   }
 }
 
+export type SuggestionTab =
+  | "pending"
+  | "approved"
+  | "applied"
+  | "rejected"
+  | "failed";
+
+export const SUGGESTION_TABS: SuggestionTab[] = [
+  "pending",
+  "approved",
+  "applied",
+  "rejected",
+  "failed",
+];
+
+export const TAB_STATUS_MAP: Record<SuggestionTab, SuggestionStatus[]> = {
+  pending: ["PENDING"],
+  approved: ["APPROVED", "EDITED_APPROVED"],
+  applied: ["APPLIED"],
+  rejected: ["REJECTED"],
+  failed: ["APPLY_FAILED"],
+};
+
+export function parseSuggestionTab(raw: string | null | undefined): SuggestionTab {
+  const normalized = (raw ?? "pending").trim().toLowerCase() as SuggestionTab;
+  return SUGGESTION_TABS.includes(normalized) ? normalized : "pending";
+}
+
 /**
  * Explicit allowed state transitions for merchant review actions.
- * Once a suggestion is REJECTED, APPLIED, or APPLY_FAILED, it cannot be
- * re-approved through the review endpoint.
+ * - PENDING -> APPROVED | EDITED_APPROVED | REJECTED
+ * - REJECTED -> PENDING (restore to pending so merchant can reconsider; never directly applicable)
+ * - APPROVED / EDITED_APPROVED -> PENDING (move back to pending before apply)
+ * - APPLIED / APPLY_FAILED -> no review decision transitions
  */
 export const ALLOWED_DECISION_TRANSITIONS: Record<
   SuggestionStatus,
@@ -40,6 +71,12 @@ export const ALLOWED_DECISION_TRANSITIONS: Record<
   APPLIED: [],
   APPLY_FAILED: [],
 };
+
+export const ALLOWED_RESTORE_TO_PENDING_STATUSES: SuggestionStatus[] = [
+  "REJECTED",
+  "APPROVED",
+  "EDITED_APPROVED",
+];
 
 const FIELD_MAX_LENGTHS: Record<string, number> = {
   title: 255,
@@ -54,7 +91,10 @@ const FIELD_MAX_LENGTHS: Record<string, number> = {
   pattern: 120,
 };
 
-export const EditedValueSchema = z.string().trim().min(1, "Edited value cannot be empty.");
+export const EditedValueSchema = z
+  .string()
+  .trim()
+  .min(1, "Edited value cannot be empty.");
 
 export function validateEditedValue(fieldKey: string, value: string): string {
   const parsed = EditedValueSchema.safeParse(value);
@@ -187,6 +227,50 @@ export async function applySuggestionDecision(
 }
 
 /**
+ * Explicit server-validated transition returning a REJECTED, APPROVED, or
+ * EDITED_APPROVED suggestion back to PENDING for merchant reconsideration.
+ *
+ * SECURITY:
+ * - Scoped strictly by authenticated `shopId`.
+ * - Rejects APPLIED and APPLY_FAILED items.
+ * - Restored items are strictly PENDING (never directly applicable to Shopify).
+ */
+export async function moveSuggestionBackToPending(
+  shopId: string,
+  suggestionId: string,
+  allowedFrom: SuggestionStatus[] = ALLOWED_RESTORE_TO_PENDING_STATUSES,
+  db: PrismaClient = defaultDb,
+) {
+  if (!shopId) {
+    throw new Error("moveSuggestionBackToPending requires a verified shopId.");
+  }
+
+  return db.$transaction(async (tx) => {
+    const suggestion = await tx.aiSuggestion.findFirst({
+      where: { id: suggestionId, shopId },
+    });
+
+    if (!suggestion) {
+      throw new SuggestionNotFoundError();
+    }
+
+    if (!allowedFrom.includes(suggestion.status)) {
+      throw new ApprovalTransitionError(
+        `Invalid status transition: cannot move suggestion from ${suggestion.status} to PENDING.`,
+      );
+    }
+
+    return tx.aiSuggestion.update({
+      where: { id: suggestion.id },
+      data: {
+        status: "PENDING",
+        reviewedAt: null,
+      },
+    });
+  });
+}
+
+/**
  * Applies APPROVE or REJECT to multiple suggestions belonging to the authenticated shop.
  * Reports per-item success and failure without silently failing the whole batch.
  */
@@ -213,6 +297,129 @@ export async function applyBulkSuggestionDecision(
   }
 
   return { succeeded, failed: failures.length, failures };
+}
+
+export interface SuggestionTabCounts {
+  pending: number;
+  approved: number;
+  applied: number;
+  rejected: number;
+  failed: number;
+}
+
+export async function getSuggestionTabCounts(
+  shopId: string,
+  db: PrismaClient = defaultDb,
+): Promise<SuggestionTabCounts> {
+  const grouped = await db.aiSuggestion.groupBy({
+    by: ["status"],
+    where: { shopId },
+    _count: { _all: true },
+  });
+
+  const countByStatus = new Map<SuggestionStatus, number>();
+  for (const row of grouped) {
+    countByStatus.set(row.status, row._count._all);
+  }
+
+  return {
+    pending: countByStatus.get("PENDING") ?? 0,
+    approved:
+      (countByStatus.get("APPROVED") ?? 0) +
+      (countByStatus.get("EDITED_APPROVED") ?? 0),
+    applied: countByStatus.get("APPLIED") ?? 0,
+    rejected: countByStatus.get("REJECTED") ?? 0,
+    failed: countByStatus.get("APPLY_FAILED") ?? 0,
+  };
+}
+
+export async function getSuggestionProductsForShop(
+  shopId: string,
+  db: PrismaClient = defaultDb,
+) {
+  const rows = await db.aiSuggestion.findMany({
+    where: { shopId },
+    distinct: ["productId"],
+    select: {
+      product: {
+        select: { id: true, title: true },
+      },
+    },
+    orderBy: { product: { title: "asc" } },
+  });
+
+  return rows.map((r) => r.product);
+}
+
+export interface SuggestionTabFilters {
+  tab: SuggestionTab;
+  fieldKey?: string;
+  productId?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function listSuggestionsByTab(
+  shopId: string,
+  filters: SuggestionTabFilters,
+  db: PrismaClient = defaultDb,
+) {
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(50, Math.max(5, filters.pageSize ?? 15));
+  const fieldKey = filters.fieldKey?.trim() || "";
+  const productId = filters.productId?.trim() || "";
+  const search = filters.search?.trim() || "";
+  const statuses = TAB_STATUS_MAP[filters.tab];
+
+  const where: Prisma.AiSuggestionWhereInput = {
+    shopId,
+    status: { in: statuses },
+    ...(fieldKey ? { fieldKey } : {}),
+    ...(productId ? { productId } : {}),
+    ...(search
+      ? {
+          OR: [
+            { suggestedValue: { contains: search, mode: "insensitive" } },
+            { originalValue: { contains: search, mode: "insensitive" } },
+            { fieldKey: { contains: search, mode: "insensitive" } },
+            { product: { title: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const orderBy =
+    filters.tab === "applied"
+      ? [{ appliedAt: "desc" as const }, { createdAt: "desc" as const }]
+      : filters.tab === "rejected" || filters.tab === "approved"
+        ? [{ reviewedAt: "desc" as const }, { createdAt: "desc" as const }]
+        : [{ updatedAt: "desc" as const }, { createdAt: "desc" as const }];
+
+  const [totalCount, items] = await Promise.all([
+    db.aiSuggestion.count({ where }),
+    db.aiSuggestion.findMany({
+      where,
+      include: {
+        product: { select: { id: true, title: true } },
+        approvalRecords: { orderBy: { decidedAt: "desc" }, take: 1 },
+        updateHistory: { orderBy: { createdAt: "desc" }, take: 1 },
+      },
+      orderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+  };
 }
 
 export interface SuggestionListFilters {

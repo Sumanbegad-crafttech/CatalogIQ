@@ -32,3 +32,7 @@
   - Reporting metrics & SVG trend chart, server-enforced plan limits, configurable billing plans (test mode), Settings page
 - [x] **Phase 10 — Testing, security, and launch preparation**
   - Scale test (2,100 products), `docs/SECURITY_REVIEW.md`, privacy webhooks finalized, `/health`, structured logger, `docs/DEPLOYMENT.md`, `docs/APP_STORE_CHECKLIST.md`
+
+## Post-MVP UI/UX Improvements
+- [x] **AI Suggestions Tabbed Workflow Redesign**
+  - Live-count tabs in URL (`pending`, `approved`, `applied`, `rejected`, `failed`), workflow stepper, confirmation dialog before apply, `REJECTED -> PENDING` restore, `APPROVED -> PENDING` move back, safe `APPLY_FAILED` retry, consistent status badges, pagination & product/field filters

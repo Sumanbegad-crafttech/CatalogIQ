@@ -36,3 +36,19 @@ npx.cmd shopify app dev --use-localhost -c local
 - [ ] Displays **Health Score**, **Open Issues**, and **Resolved History** (if any).
 - [ ] Each issue shows severity badge, **Rule** badge, affected field, issue code, message, *Why flagged*, and *How to fix*.
 - [ ] **Open in Shopify Admin** opens the correct product page in a new tab.
+
+## 6. AI Suggestions Tabbed Workflow (`/app/suggestions`)
+- [ ] Workflow stepper displays **1. Generate → 2. Review → 3. Apply** at the top.
+- [ ] Tabs show live counts and persist active tab in the URL (`?tab=pending|approved|applied|rejected|failed`):
+  - **Pending review** (default)
+  - **Approved (ready to apply)**
+  - **Applied**
+  - **Rejected**
+  - **Failed**
+- [ ] Search, product dropdown, field dropdown, and pagination work on every tab.
+- [ ] **Pending review**: Approve, Edit & Approve, Reject, and bulk select actions work.
+- [ ] **Approved**: Shows final value (merchant-edited value wins), **Move back to pending**, **Apply to Shopify**, **Apply selected**, **Apply all approved**, and confirmation dialog with before/after preview + affected product/field counts.
+- [ ] **Applied**: Strictly read-only history (product, field, previous value, new value, applied date; no Revert button).
+- [ ] **Rejected**: Shows rejection date and **Restore to pending** (never shows Apply directly).
+- [ ] **Failed**: Shows plain-language error message and **Retry** button.
+- [ ] Consistent status badge colors appear across all tabs.

@@ -470,3 +470,52 @@ export async function applyApprovedSuggestion(
     newValue: validatedValue,
   };
 }
+
+/**
+ * Safely retries an APPLY_FAILED suggestion by verifying it belongs to the shop
+ * AND has a prior explicit APPROVED / EDITED_APPROVED decision in ApprovalRecord.
+ * Never retries REJECTED or PENDING suggestions.
+ */
+export async function retryFailedSuggestion(
+  shopId: string,
+  suggestionId: string,
+  options: ApplySuggestionOptions,
+): Promise<ApplySuggestionResult> {
+  const db = options.db ?? defaultDb;
+
+  const suggestion = await db.aiSuggestion.findFirst({
+    where: { id: suggestionId, shopId },
+    include: {
+      approvalRecords: { orderBy: { decidedAt: "desc" }, take: 1 },
+    },
+  });
+
+  if (!suggestion) {
+    throw new Error("Suggestion not found for authenticated shop.");
+  }
+
+  if (suggestion.status !== "APPLY_FAILED") {
+    throw new Error(
+      `Only APPLY_FAILED suggestions can be retried (current: ${suggestion.status}).`,
+    );
+  }
+
+  const latestApproval = suggestion.approvalRecords[0];
+  if (
+    !latestApproval ||
+    (latestApproval.decision !== "APPROVED" &&
+      latestApproval.decision !== "EDITED_APPROVED")
+  ) {
+    throw new Error(
+      "Cannot retry suggestion without a prior merchant approval record.",
+    );
+  }
+
+  // Restore to its recorded approved status, then delegate to the standard safe updater
+  await db.aiSuggestion.update({
+    where: { id: suggestion.id },
+    data: { status: latestApproval.decision },
+  });
+
+  return applyApprovedSuggestion(shopId, suggestion.id, options);
+}
