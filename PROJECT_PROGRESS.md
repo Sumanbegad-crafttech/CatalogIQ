@@ -30,5 +30,5 @@
   - Field-specific Admin GraphQL `2026-10` mutations, history/idempotency, single-product apply, bulk optimization job, `docs/MANUAL_TEST_PHASE8.md`
 - [x] **Phase 9 — Reports, usage, and billing**
   - Reporting metrics & SVG trend chart, server-enforced plan limits, configurable billing plans (test mode), Settings page
-- [ ] **Phase 10 — Testing, security, and launch preparation**
-  - Test completion, `docs/SECURITY_REVIEW.md`, privacy webhooks, observability, `docs/DEPLOYMENT.md`, `docs/APP_STORE_CHECKLIST.md`
+- [x] **Phase 10 — Testing, security, and launch preparation**
+  - Scale test (2,100 products), `docs/SECURITY_REVIEW.md`, privacy webhooks finalized, `/health`, structured logger, `docs/DEPLOYMENT.md`, `docs/APP_STORE_CHECKLIST.md`

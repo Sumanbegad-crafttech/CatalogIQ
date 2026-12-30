@@ -96,3 +96,11 @@ Record technical decisions, defaults chosen, workarounds, and root causes/fixes 
 - **Reports:** `app/services/reporting.server.ts` computes every metric strictly from stored PostgreSQL rows (`AuditScan`, `AuditIssue`, `AiSuggestion`, `UpdateHistory`). No ranking/sales promises anywhere. Score trend chart uses clean inline SVG (zero extra chart bundle bloat).
 - **Plans & pricing hypotheses:** Configurable constants in `app/services/billing.server.ts` (`CATALOGIQ_PLANS`: `FREE` \$0/50 products/25 AI reqs, `STARTER` \$19/500/300, `GROWTH` \$49/2,500/1,500, `BUSINESS` \$99/10,000/5,000). Dev-store test mode updates `Subscription` and `Shop.plan`; production should wire Shopify Billing API / Managed Pricing before live launch.
 - **Server-side enforcement:** `assertAiRequestLimit` is enforced directly inside `ai-enrichment.server.ts` (`checkAiUsageAllowance`), so direct calls to routes, actions, or jobs cannot bypass plan limits. `assertProductLimit` is exported and tested for scan/import limit checks.
+
+## Phase 10 Notes (2026-12-30)
+
+- **Privacy compliance finalized:** `app/services/privacy.server.ts` implements `redactShopData()` (deletes all shop data + sessions transactionally via cascade on `Shop`) and anonymized compliance handlers for `customers/data_request` and `customers/redact` (zero customer PII stored in MVP).
+- **Observability:** Added structured JSON logger (`app/services/logger.server.ts`) that redacts sensitive keys (`accessToken`, `apiKey`, `ai_provider_api_key`, etc.) and `GET /health` (`app/routes/health.tsx`) checking PostgreSQL connectivity and queue mode.
+- **Scale & launch docs:** Added 2,100-product JSONL + audit scale test (`app/__tests__/scale-and-privacy.test.ts`), `docs/SECURITY_REVIEW.md`, `docs/DEPLOYMENT.md`, and `docs/APP_STORE_CHECKLIST.md`.
+- **In-app help:** Added Help, Support & FAQ section to `app/routes/app.settings.tsx`.
+- **Pre-production note:** No deployment was executed (awaits user approval, managed Redis/BullMQ, and Shopify Billing API/Managed Pricing activation).

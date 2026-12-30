@@ -223,6 +223,34 @@ export default function SettingsPage() {
           Shopify Billing API / Managed Pricing before live launch.
         </p>
       </s-section>
+
+      <s-section heading="Help, Support &amp; FAQ">
+        <s-unordered-list>
+          <s-list-item>
+            <strong>Will AI ever change my live products automatically?</strong>{" "}
+            No. Every AI draft is saved as <code>PENDING</code> and can only be
+            written to Shopify after you explicitly Approve or Edit &amp; Approve
+            it.
+          </s-list-item>
+          <s-list-item>
+            <strong>Does CatalogIQ guarantee Google rankings or sales?</strong>{" "}
+            No. The Catalog Health Score reflects only CatalogIQ&apos;s
+            documented deterministic data-quality rules in{" "}
+            <code>docs/SCORING.md</code>.
+          </s-list-item>
+          <s-list-item>
+            <strong>What happens if I uninstall CatalogIQ?</strong> Access
+            sessions are removed immediately on uninstall, and all shop data is
+            permanently deleted when Shopify sends the mandatory{" "}
+            <code>shop/redact</code> compliance webhook.
+          </s-list-item>
+          <s-list-item>
+            <strong>Support contact:</strong> Configure your public support
+            email (e.g. <code>support@your-domain.com</code>) before Shopify App
+            Store submission.
+          </s-list-item>
+        </s-unordered-list>
+      </s-section>
     </s-page>
   );
 }

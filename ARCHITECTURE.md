@@ -49,8 +49,11 @@ Shopify Admin (Merchant Browser)
                           ├── billing.server.ts (configurable plans, UsageRecord totals, server-enforced limits)
                           ├── app.reports.tsx (summary metrics, SVG score trend chart, histories)
                           └── app.settings.tsx (store/sync status, rules config, usage, plan switcher)
-                    └── [Upcoming Phase]
-                          └── Phase 10: Security review, privacy compliance & launch prep
+                    └── Phase 10 (Complete — MVP Launch Prep):
+                          ├── logger.server.ts (structured JSON logs with secret redaction)
+                          ├── privacy.server.ts (shop/redact cascade delete, customer compliance handlers)
+                          ├── health.tsx (GET /health uptime probe)
+                          └── docs/SECURITY_REVIEW.md, docs/DEPLOYMENT.md, docs/APP_STORE_CHECKLIST.md
 ```
 
 ## Data Model (PostgreSQL — `prisma/schema.prisma`)
