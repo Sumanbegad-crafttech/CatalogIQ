@@ -19,6 +19,7 @@ import {
   getIssuesGroupedByType,
 } from "../services/issue-fix.server";
 import {
+  EmptyState,
   PageHelpSection,
   SeverityBadge,
   SkeletonLines,
@@ -156,21 +157,12 @@ export default function ProductsAndIssuesPage() {
       )}
 
       <s-section heading="View">
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--ciq-space-2)", flexWrap: "wrap" }}>
           <button
             type="button"
             aria-pressed={view === "product"}
             onClick={() => applyParams({ view: "product", page: "1" })}
-            style={{
-              padding: "7px 14px",
-              borderRadius: "6px",
-              border: view === "product" ? "1px solid #1a1a1a" : "1px solid #d1d5db",
-              background: view === "product" ? "#1a1a1a" : "#ffffff",
-              color: view === "product" ? "#ffffff" : "#1f2937",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className={`ciq-tab${view === "product" ? " ciq-tab--active" : ""}`}
           >
             By product
           </button>
@@ -178,16 +170,7 @@ export default function ProductsAndIssuesPage() {
             type="button"
             aria-pressed={view === "issue_type"}
             onClick={() => applyParams({ view: "issue_type", page: "1" })}
-            style={{
-              padding: "7px 14px",
-              borderRadius: "6px",
-              border: view === "issue_type" ? "1px solid #1a1a1a" : "1px solid #d1d5db",
-              background: view === "issue_type" ? "#1a1a1a" : "#ffffff",
-              color: view === "issue_type" ? "#ffffff" : "#1f2937",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className={`ciq-tab${view === "issue_type" ? " ciq-tab--active" : ""}`}
           >
             Group by issue type ({issueGroups.length})
           </button>
@@ -197,35 +180,31 @@ export default function ProductsAndIssuesPage() {
       {view === "issue_type" ? (
         <s-section heading="Issues grouped by type">
           {issueGroups.length === 0 ? (
-            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-              <s-paragraph>
-                No open issues found across your scanned products.
-              </s-paragraph>
-            </s-box>
+            <EmptyState
+              icon="check-circle"
+              message="No open issues found across your scanned products."
+            />
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--ciq-space-2)" }}>
               {issueGroups.map((g) => (
                 <div
                   key={g.issueCode}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "10px",
-                    border: "1px solid #e1e3e5",
-                    borderRadius: "8px",
-                    padding: "12px 14px",
-                    background: "#ffffff",
-                  }}
+                  className="ciq-issue-row"
                 >
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "var(--ciq-space-2)",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <SeverityBadge severity={g.severity} />
-                    <strong>
+                    <strong style={{ color: "var(--ciq-text)", fontSize: "var(--ciq-text-base)" }}>
                       {g.productCount} product{g.productCount === 1 ? "" : "s"} — {g.label}
                     </strong>
                   </div>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center" }}>
                     {g.bulkFields.length > 0 ? (
                       <s-button
                         href={`/app/bulk?fields=${encodeURIComponent(g.bulkFields.join(","))}`}
@@ -246,85 +225,98 @@ export default function ProductsAndIssuesPage() {
       ) : (
         <>
           <s-section heading="Find products to fix">
-            <div style={{ marginBottom: "12px" }}>
-              <label
-                htmlFor="product-search-input"
-                style={{ display: "block", fontSize: "12px", fontWeight: 500, color: "#4b5563", marginBottom: "4px" }}
-              >
-                Search by product name, type, or brand
-              </label>
-              <input
-                id="product-search-input"
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="e.g. Denim, Tee, Northline..."
+            <div className="ciq-card">
+              <div style={{ marginBottom: "var(--ciq-space-3)" }}>
+                <label
+                  htmlFor="product-search-input"
+                  style={{
+                    display: "block",
+                    fontSize: "var(--ciq-text-xs)",
+                    fontWeight: 500,
+                    color: "var(--ciq-text-secondary)",
+                    marginBottom: "var(--ciq-space-1)",
+                  }}
+                >
+                  Search by product name, type, or brand
+                </label>
+                <input
+                  id="product-search-input"
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="e.g. Denim, Tee, Northline..."
+                  style={{
+                    padding: "var(--ciq-space-2) var(--ciq-space-3)",
+                    borderRadius: "var(--ciq-radius-sm)",
+                    border: "1px solid var(--ciq-border-strong)",
+                    background: "var(--ciq-surface)",
+                    color: "var(--ciq-text)",
+                    width: "100%",
+                    maxWidth: "360px",
+                    fontSize: "var(--ciq-text-base)",
+                  }}
+                />
+              </div>
+
+              <div
                 style={{
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid #c9cccf",
-                  width: "100%",
-                  maxWidth: "360px",
-                  fontSize: "14px",
+                  display: "flex",
+                  gap: "var(--ciq-space-2)",
+                  flexWrap: "wrap",
+                  marginBottom: "var(--ciq-space-3)",
                 }}
-              />
-            </div>
+              >
+                {FILTER_CHIPS.map((chip) => {
+                  const active = filter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyParams({ filter: chip.id, page: "1" })}
+                      className={`ciq-chip${active ? " ciq-chip--active" : ""}`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
-              {FILTER_CHIPS.map((chip) => {
-                const active = filter === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => applyParams({ filter: chip.id, page: "1" })}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: "16px",
-                      border: active ? "1px solid #1a1a1a" : "1px solid #d1d5db",
-                      background: active ? "#1a1a1a" : "#ffffff",
-                      color: active ? "#ffffff" : "#1f2937",
-                      fontSize: "12px",
-                      fontWeight: active ? 600 : 500,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: "12px", color: "#6b7280", marginRight: "4px" }}>
-                Severity:
-              </span>
-              {SEVERITY_CHIPS.map((chip) => {
-                const active = severity === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => applyParams({ severity: chip.id, page: "1" })}
-                    style={{
-                      padding: "4px 10px",
-                      borderRadius: "14px",
-                      border: active ? "1px solid #1a1a1a" : "1px solid #d1d5db",
-                      background: active ? "#1a1a1a" : "#f9fafb",
-                      color: active ? "#ffffff" : "#374151",
-                      fontSize: "12px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-              {(search || filter !== "all" || severity !== "ALL") && (
-                <s-link href="/app/products">Clear filters</s-link>
-              )}
+              <div
+                style={{
+                  display: "flex",
+                  gap: "var(--ciq-space-2)",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "var(--ciq-text-xs)",
+                    color: "var(--ciq-text-muted)",
+                    marginRight: "var(--ciq-space-1)",
+                  }}
+                >
+                  Severity:
+                </span>
+                {SEVERITY_CHIPS.map((chip) => {
+                  const active = severity === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyParams({ severity: chip.id, page: "1" })}
+                      className={`ciq-chip${active ? " ciq-chip--active" : ""}`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+                {(search || filter !== "all" || severity !== "ALL") && (
+                  <s-link href="/app/products">Clear filters</s-link>
+                )}
+              </div>
             </div>
           </s-section>
 
@@ -332,26 +324,41 @@ export default function ProductsAndIssuesPage() {
             {isLoading ? (
               <SkeletonLines rows={5} />
             ) : products.length === 0 ? (
-              <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-                <s-paragraph>
-                  No products match your search or filters. Try clearing filters or{" "}
-                  <s-link href="/app">import and scan your catalog from Home</s-link>.
-                </s-paragraph>
-              </s-box>
+              <EmptyState
+                icon="info"
+                message="No products match your search or filters. Try clearing filters or import and scan your catalog from Home."
+                actionLabel="Go to Home"
+                actionHref="/app"
+              />
             ) : (
               <>
-                <div style={{ overflowX: "auto" }}>
+                <div className="ciq-card" style={{ padding: 0, overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse" }}>
                     <thead>
-                      <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-                        <th style={{ padding: "10px 8px" }}>Product</th>
-                        <th style={{ padding: "10px 8px" }}>Product data score</th>
-                        <th style={{ padding: "10px 8px" }}>Issues (click badge to quick-fix)</th>
-                        <th style={{ padding: "10px 8px" }}>Action</th>
+                      <tr
+                        style={{
+                          textAlign: "left",
+                          borderBottom: "1px solid var(--ciq-border)",
+                          fontSize: "var(--ciq-text-xs)",
+                          color: "var(--ciq-text-muted)",
+                        }}
+                      >
+                        <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                          Product
+                        </th>
+                        <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                          Product data score
+                        </th>
+                        <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                          Issues (click badge to quick-fix)
+                        </th>
+                        <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                          Action
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {products.map((product) => {
+                      {products.map((product, idx) => {
                         const summary = formatScoreSummary(
                           product.healthScore,
                           product.totalOpenIssues,
@@ -377,28 +384,38 @@ export default function ProductsAndIssuesPage() {
                         };
 
                         return (
-                          <tr key={product.id} style={{ borderBottom: "1px solid #eee" }}>
-                            <td style={{ padding: "10px 8px" }}>
-                              <div style={{ fontWeight: 500 }}>{product.title}</div>
-                              <div style={{ fontSize: "12px", color: "#6b7280" }}>
+                          <tr
+                            key={product.id}
+                            style={{
+                              borderBottom:
+                                idx === products.length - 1
+                                  ? "none"
+                                  : "1px solid var(--ciq-border)",
+                            }}
+                          >
+                            <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
+                              <div style={{ fontWeight: 500, color: "var(--ciq-text)" }}>
+                                {product.title}
+                              </div>
+                              <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
                                 {product.productType ?? "No type"} · {product.variantCount} variant(s) · {product.imageCount} image(s)
                               </div>
                             </td>
-                            <td style={{ padding: "10px 8px" }}>
+                            <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
                               <div style={{ fontWeight: 600, color: summary.bandColorVar }}>
                                 {product.healthScore !== null
                                   ? `${product.healthScore} · ${summary.label}`
                                   : summary.label}
                               </div>
-                              <div style={{ fontSize: "12px", color: "#6b7280" }}>
+                              <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
                                 {summary.detail}
                               </div>
                             </td>
-                            <td style={{ padding: "10px 8px" }}>
+                            <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
                               {product.totalOpenIssues === 0 ? (
                                 <SeverityBadge severity="CLEAN" />
                               ) : (
-                                <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                                <div style={{ display: "flex", gap: "var(--ciq-space-1)", flexWrap: "wrap" }}>
                                   {product.errorCount > 0 && (
                                     <button
                                       type="button"
@@ -432,7 +449,7 @@ export default function ProductsAndIssuesPage() {
                                 </div>
                               )}
                             </td>
-                            <td style={{ padding: "10px 8px" }}>
+                            <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
                               <s-link href={`/app/products/${product.id}#fix-panel`}>
                                 {product.totalOpenIssues > 0 ? "Fix issues" : "View"}
                               </s-link>
@@ -445,14 +462,22 @@ export default function ProductsAndIssuesPage() {
                 </div>
 
                 {totalPages > 1 && (
-                  <div style={{ display: "flex", gap: "12px", alignItems: "center", marginTop: "14px", flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "var(--ciq-space-3)",
+                      alignItems: "center",
+                      marginTop: "var(--ciq-space-4)",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <s-button
                       onClick={() => applyParams({ page: String(page - 1) })}
                       {...(page <= 1 ? { disabled: true } : {})}
                     >
                       Previous
                     </s-button>
-                    <span style={{ fontSize: "13px" }}>
+                    <span style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
                       Page {page} of {totalPages}
                     </span>
                     <s-button

@@ -14,8 +14,11 @@ import { getSuggestionTabCounts } from "../services/approval.server";
 import { enqueueProductImport } from "../../jobs/product-import.job";
 import { enqueueCatalogAudit } from "../../jobs/audit.job";
 import {
+  EmptyState,
   JobStatusBadge,
   PageHelpSection,
+  ScoreGauge,
+  StatTile,
   formatJobType,
   formatScoreSummary,
 } from "../components/ui";
@@ -149,39 +152,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     },
   };
 };
-
-function MetricCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
-}) {
-  return (
-    <div
-      style={{
-        border: "1px solid #e1e3e5",
-        borderRadius: "8px",
-        padding: "14px 16px",
-        background: "#ffffff",
-      }}
-    >
-      <div style={{ fontSize: "12px", color: "#4b5563", marginBottom: "4px" }}>
-        {label}
-      </div>
-      <div style={{ fontSize: "22px", fontWeight: 600, color: "#1a1a1a" }}>
-        {value}
-      </div>
-      {hint && (
-        <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
-          {hint}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function HomePage() {
   const {
@@ -340,24 +310,24 @@ export default function HomePage() {
 
       {/* Next Best Step Card */}
       <s-section heading="Next best step">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            border: "1px solid #d1fae5",
-            background: "#f0fdf4",
-            borderRadius: "8px",
-            padding: "16px",
-          }}
-        >
+        <div className="ciq-hero-card">
           <div style={{ maxWidth: "560px" }}>
-            <div style={{ fontSize: "16px", fontWeight: 600, color: "#064e3b" }}>
+            <div
+              style={{
+                fontSize: "var(--ciq-text-lg)",
+                fontWeight: 600,
+                color: "var(--ciq-text)",
+              }}
+            >
               {nextStep.heading}
             </div>
-            <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "#065f46" }}>
+            <p
+              style={{
+                margin: "var(--ciq-space-1) 0 0 0",
+                fontSize: "var(--ciq-text-sm)",
+                color: "var(--ciq-text-secondary)",
+              }}
+            >
               {nextStep.description}
             </p>
           </div>
@@ -385,157 +355,214 @@ export default function HomePage() {
       {/* Active Background Progress */}
       {isJobRunning && activeJob && (
         <s-section heading="Working in the background">
-          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <div className="ciq-card ciq-card--subdued">
+            <div
+              style={{
+                display: "flex",
+                gap: "var(--ciq-space-2)",
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
               <strong>{formatJobType(activeJob.type)}</strong>
               <JobStatusBadge status={activeJob.status} />
-              <span style={{ fontSize: "13px", color: "#4b5563" }}>
+              <span
+                style={{
+                  fontSize: "var(--ciq-text-sm)",
+                  color: "var(--ciq-text-secondary)",
+                }}
+              >
                 {activeJob.processedItems} of {activeJob.totalItems || "?"} done
               </span>
             </div>
-            <div
-              style={{
-                height: "8px",
-                width: "100%",
-                background: "#e1e3e5",
-                borderRadius: "4px",
-                overflow: "hidden",
-                marginTop: "8px",
-              }}
-            >
+            <div className="ciq-progress-track">
               <div
-                style={{
-                  height: "100%",
-                  width: `${progressPercent}%`,
-                  background: "#008060",
-                  transition: "width 0.3s ease",
-                }}
+                className="ciq-progress-fill"
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <p style={{ margin: "8px 0 0 0", fontSize: "12px", color: "#4b5563" }}>
+            <p
+              style={{
+                margin: "var(--ciq-space-2) 0 0 0",
+                fontSize: "var(--ciq-text-xs)",
+                color: "var(--ciq-text-muted)",
+              }}
+            >
               You can leave this page, we will keep working.
             </p>
-          </s-box>
+          </div>
         </s-section>
       )}
 
       {/* 3-Step Setup Checklist */}
       {showChecklist && (
         <s-section heading={`Setup checklist (${completedSteps} of 3 complete)`}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {[
-              { done: step1Done, label: "Import products from Shopify", href: null },
-              { done: step2Done, label: "Scan catalog for missing details", href: null },
-              {
-                done: step3Done,
-                label: "Review AI suggestions before anything goes live",
-                href: "/app/suggestions",
-              },
-            ].map((item, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "13px",
-                  color: item.done ? "#065f46" : "#1f2937",
-                }}
-              >
-                <s-icon
-                  type={item.done ? "check-circle" : "info"}
-                  tone={item.done ? "success" : "neutral"}
-                  size="small"
-                />
-                <span style={{ textDecoration: item.done ? "line-through" : "none" }}>
-                  {item.label}
-                </span>
-                {item.href && !item.done && (
-                  <s-link href={item.href}>Go</s-link>
-                )}
-              </div>
-            ))}
-          </div>
-          {allStepsDone && (
-            <div style={{ marginTop: "10px" }}>
-              <s-button
-                variant="tertiary"
-                onClick={() =>
-                  fetcher.submit({ intent: "dismiss_checklist" }, { method: "POST" })
-                }
-              >
-                Dismiss checklist
-              </s-button>
+          <div className="ciq-card">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--ciq-space-2)",
+              }}
+            >
+              {[
+                { done: step1Done, label: "Import products from Shopify", href: null },
+                { done: step2Done, label: "Scan catalog for missing details", href: null },
+                {
+                  done: step3Done,
+                  label: "Review AI suggestions before anything goes live",
+                  href: "/app/suggestions",
+                },
+              ].map((item, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--ciq-space-2)",
+                    fontSize: "var(--ciq-text-sm)",
+                    color: item.done ? "var(--ciq-success)" : "var(--ciq-text)",
+                  }}
+                >
+                  <s-icon
+                    type={item.done ? "check-circle" : "info"}
+                    tone={item.done ? "success" : "neutral"}
+                    size="small"
+                  />
+                  <span style={{ textDecoration: item.done ? "line-through" : "none" }}>
+                    {item.label}
+                  </span>
+                  {item.href && !item.done && (
+                    <s-link href={item.href}>Go</s-link>
+                  )}
+                </div>
+              ))}
             </div>
-          )}
+            {allStepsDone && (
+              <div style={{ marginTop: "var(--ciq-space-3)" }}>
+                <s-button
+                  variant="tertiary"
+                  onClick={() =>
+                    fetcher.submit({ intent: "dismiss_checklist" }, { method: "POST" })
+                  }
+                >
+                  Dismiss checklist
+                </s-button>
+              </div>
+            )}
+          </div>
         </s-section>
       )}
 
       {/* Product Data Score & Counts */}
       <s-section heading="Product data score">
-        <p style={{ fontSize: "13px", color: "#4b5563", margin: "0 0 12px 0" }}>
+        <p
+          style={{
+            fontSize: "var(--ciq-text-sm)",
+            color: "var(--ciq-text-muted)",
+            margin: "0 0 var(--ciq-space-4) 0",
+          }}
+        >
           A 0–100 score showing how complete your product details are based on
           CatalogIQ&apos;s quality checks (not a search ranking or sales guarantee).
         </p>
         {metrics.totalProducts === 0 ? (
-          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-            <s-paragraph>
-              No products imported yet. Click <strong>Import products</strong> above
-              to get started.
-            </s-paragraph>
-          </s-box>
+          <EmptyState
+            icon="info"
+            message="No products imported yet. Click Import products to bring in your Shopify catalog and start checking for missing details."
+            actionLabel="Import products"
+            onAction={() => fetcher.submit({ intent: "sync" }, { method: "POST" })}
+          />
         ) : (
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
-              gap: "12px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--ciq-space-4)",
             }}
           >
-            <MetricCard
-              label="Product data score"
-              value={
-                metrics.catalogScore !== null
-                  ? `${metrics.catalogScore} / 100`
-                  : "—"
-              }
-              hint={formatScoreSummary(metrics.catalogScore, metrics.openIssues).label}
-            />
-            <MetricCard label="Products imported" value={metrics.totalProducts} />
-            <MetricCard label="Ready products" value={metrics.productsWithNoIssues} />
-            <MetricCard label="Products with issues" value={metrics.productsWithIssues} />
-            <MetricCard label="Open issues" value={metrics.openIssues} />
-            <MetricCard label="Waiting for review" value={suggestionCounts.pending} />
+            <div className="ciq-card">
+              <ScoreGauge
+                score={metrics.catalogScore}
+                openIssueCount={metrics.openIssues}
+                size={84}
+                helpHref="/app/reports"
+                label="Catalog product data score"
+              />
+            </div>
+            <div className="ciq-stat-grid">
+              <StatTile label="Products imported" value={metrics.totalProducts} />
+              <StatTile label="Ready products" value={metrics.productsWithNoIssues} />
+              <StatTile label="Products with issues" value={metrics.productsWithIssues} />
+              <StatTile label="Open issues" value={metrics.openIssues} />
+              <StatTile label="Waiting for review" value={suggestionCounts.pending} />
+            </div>
           </div>
         )}
       </s-section>
 
       <s-section heading="Recently scanned products">
         {recentProducts.length === 0 ? (
-          <s-paragraph>
-            No scanned products yet. Import your products and run your first scan.
-          </s-paragraph>
+          <EmptyState
+            icon="info"
+            message="No scanned products yet. Import your products and run your first scan."
+          />
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="ciq-card" style={{ padding: "0", overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
-                <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-                  <th style={{ padding: "8px" }}>Product</th>
-                  <th style={{ padding: "8px" }}>Product data score</th>
-                  <th style={{ padding: "8px" }}>Action</th>
+                <tr
+                  style={{
+                    textAlign: "left",
+                    borderBottom: "1px solid var(--ciq-border)",
+                    fontSize: "var(--ciq-text-xs)",
+                    color: "var(--ciq-text-muted)",
+                  }}
+                >
+                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                    Product
+                  </th>
+                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                    Product data score
+                  </th>
+                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {recentProducts.map((p) => {
+                {recentProducts.map((p, idx) => {
                   const summary = formatScoreSummary(p.healthScore, p.openIssues);
                   return (
-                    <tr key={p.id} style={{ borderBottom: "1px solid #eee" }}>
-                      <td style={{ padding: "8px" }}>{p.title}</td>
-                      <td style={{ padding: "8px", color: summary.bandColorVar, fontSize: "13px" }}>
+                    <tr
+                      key={p.id}
+                      style={{
+                        borderBottom:
+                          idx === recentProducts.length - 1
+                            ? "none"
+                            : "1px solid var(--ciq-border)",
+                      }}
+                    >
+                      <td
+                        style={{
+                          padding: "var(--ciq-space-3) var(--ciq-space-4)",
+                          color: "var(--ciq-text)",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {p.title}
+                      </td>
+                      <td
+                        style={{
+                          padding: "var(--ciq-space-3) var(--ciq-space-4)",
+                          color: summary.bandColorVar,
+                          fontSize: "var(--ciq-text-sm)",
+                        }}
+                      >
                         {p.healthScore !== null ? `${p.healthScore} · ` : ""}
                         {summary.label} ({summary.detail})
                       </td>
-                      <td style={{ padding: "8px" }}>
+                      <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
                         <s-link href={`/app/products/${p.id}`}>
                           {p.openIssues > 0 ? "Fix issues" : "View"}
                         </s-link>
