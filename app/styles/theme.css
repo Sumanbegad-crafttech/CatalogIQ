@@ -61,10 +61,10 @@
   --ciq-info: #003a5a;
   --ciq-info-bg: #e0f0ff;
 
-  /* Score bands (derived strictly from semantic tokens) */
-  --ciq-score-good: var(--ciq-success);
-  --ciq-score-warn: var(--ciq-warning);
-  --ciq-score-poor: var(--ciq-critical);
+  /* Score bands (clear amber/green/red with WCAG AA non-text contrast >= 3:1) */
+  --ciq-score-good: #0b7a4b;
+  --ciq-score-warn: #b45309;
+  --ciq-score-poor: #b91c1c;
   --ciq-score-track: var(--ciq-border);
 
   /* Subtle elevation (modals only) */
@@ -98,6 +98,10 @@
   --ciq-success-bg: #103524;
   --ciq-info: #8fd3ff;
   --ciq-info-bg: #0f2e45;
+
+  --ciq-score-good: #34d399;
+  --ciq-score-warn: #f59e0b;
+  --ciq-score-poor: #f87171;
 
   --ciq-shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.5);
   --ciq-backdrop: rgba(0, 0, 0, 0.65);
@@ -395,4 +399,113 @@ textarea:focus-visible {
   height: 100%;
   background: var(--ciq-accent);
   transition: width var(--ciq-transition);
+}
+
+/* Global bottom clearance so Shopify Sidekick bar never overlaps content */
+.ciq-page-wrap {
+  padding-bottom: 96px;
+}
+
+/* Flat divider rows (avoid card-inside-card inside s-section) */
+.ciq-divider {
+  border: 0;
+  border-top: 1px solid var(--ciq-border);
+  margin: var(--ciq-space-3) 0;
+}
+
+.ciq-divider-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ciq-divider-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ciq-space-2);
+  padding: var(--ciq-space-3) 0;
+  border-bottom: 1px solid var(--ciq-border);
+}
+
+.ciq-divider-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.ciq-divider-row:first-child {
+  padding-top: 0;
+}
+
+/* Balanced stat tile grids (avoid orphan tiles) */
+.ciq-stat-grid--3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ciq-space-3);
+}
+
+.ciq-stat-grid--4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ciq-space-3);
+}
+
+@media (max-width: 720px) {
+  .ciq-stat-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ciq-stat-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .ciq-stat-grid--4,
+  .ciq-stat-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Compact bulletless aside lists */
+.ciq-compact-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ciq-compact-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ciq-space-2);
+  padding: var(--ciq-space-2) 0;
+  border-bottom: 1px solid var(--ciq-border);
+  font-size: var(--ciq-text-sm);
+  color: var(--ciq-text);
+}
+
+.ciq-compact-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.ciq-compact-row:first-child {
+  padding-top: 0;
+}
+
+/* Dismissible compact banner for completed jobs */
+.ciq-dismiss-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ciq-space-2);
+  padding: var(--ciq-space-2) var(--ciq-space-3);
+  border-radius: var(--ciq-radius-sm);
+  background: var(--ciq-surface-subdued);
+  border-left: 3px solid var(--ciq-accent);
+  font-size: var(--ciq-text-sm);
+  color: var(--ciq-text);
 }

@@ -25,7 +25,9 @@ export default function App() {
         <s-link href="/app/reports">Reports</s-link>
         <s-link href="/app/settings">Settings</s-link>
       </s-app-nav>
-      <Outlet />
+      <div className="ciq-page-wrap">
+        <Outlet />
+      </div>
     </AppProvider>
   );
 }

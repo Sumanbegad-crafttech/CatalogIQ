@@ -49,16 +49,11 @@ function ScoreTrendChart({
     .join(" ");
 
   return (
-    <div style={{ overflowX: "auto" }}>
+    <div style={{ width: "100%", overflowX: "auto" }}>
       <svg
         width="100%"
         viewBox={`0 0 ${width} ${height}`}
-        style={{
-          maxWidth: `${width}px`,
-          background: "var(--ciq-surface-subdued)",
-          borderRadius: "var(--ciq-radius-md)",
-          border: "1px solid var(--ciq-border)",
-        }}
+        style={{ display: "block", width: "100%" }}
         role="img"
         aria-label="Product data score trend over time"
       >
@@ -97,16 +92,26 @@ export default function ReportsPage() {
         Fix issues
       </s-button>
 
-      <s-section heading="Catalog summary">
-        <div className="ciq-stat-grid">
+      <s-section heading="Catalog health">
+        <div className="ciq-stat-grid--4">
           <StatTile label="Products scanned" value={report.productsScanned} />
           <StatTile label="Issues found" value={report.issuesFoundTotal} />
           <StatTile label="Issues fixed" value={report.issuesResolved} />
           <StatTile label="Still open" value={report.openIssues} />
+        </div>
+      </s-section>
+
+      <s-section heading="AI work">
+        <div className="ciq-stat-grid--4">
           <StatTile label="AI drafts created" value={report.suggestionsGenerated} />
           <StatTile label="Approved" value={report.suggestionsApproved} />
           <StatTile label="Rejected" value={report.suggestionsRejected} />
           <StatTile label="Applied to Shopify" value={report.suggestionsApplied} />
+        </div>
+      </s-section>
+
+      <s-section heading="Score">
+        <div className="ciq-stat-grid--3">
           <StatTile
             label="First scan score"
             value={report.scoreBefore !== null ? `${report.scoreBefore}` : "—"}
@@ -147,7 +152,7 @@ export default function ReportsPage() {
             actionHref="/app"
           />
         ) : (
-          <div className="ciq-card" style={{ padding: 0, overflowX: "auto" }}>
+          <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr
@@ -158,11 +163,11 @@ export default function ReportsPage() {
                     color: "var(--ciq-text-muted)",
                   }}
                 >
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Date</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Status</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Products checked</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Issues found</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Score</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>Date</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Status</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Products checked</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Issues found</th>
+                  <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Score</th>
                 </tr>
               </thead>
               <tbody>
@@ -176,19 +181,19 @@ export default function ReportsPage() {
                           : "1px solid var(--ciq-border)",
                     }}
                   >
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text-secondary)", fontSize: "var(--ciq-text-sm)" }}>
+                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0", color: "var(--ciq-text-secondary)", fontSize: "var(--ciq-text-sm)" }}>
                       {new Date(s.date).toLocaleString()}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)" }}>
                       <JobStatusBadge status={s.status} />
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text)" }}>
                       {s.processedProducts} of {s.totalProducts}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text)" }}>
                       {s.issuesFound}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text)", fontWeight: 600 }}>
+                    <td style={{ padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)", color: "var(--ciq-text)", fontWeight: 600 }}>
                       {s.catalogScore !== null ? s.catalogScore : "—"}
                     </td>
                   </tr>
@@ -208,7 +213,7 @@ export default function ReportsPage() {
             actionHref="/app/suggestions?tab=approved"
           />
         ) : (
-          <div className="ciq-card" style={{ padding: 0, overflowX: "auto" }}>
+          <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr
@@ -219,11 +224,11 @@ export default function ReportsPage() {
                     color: "var(--ciq-text-muted)",
                   }}
                 >
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Date</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Product</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Field</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Status</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Details</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>Date</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Product</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Field</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Status</th>
+                  <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Details</th>
                 </tr>
               </thead>
               <tbody>
@@ -237,21 +242,21 @@ export default function ReportsPage() {
                           : "1px solid var(--ciq-border)",
                     }}
                   >
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text-secondary)", fontSize: "var(--ciq-text-sm)" }}>
+                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0", color: "var(--ciq-text-secondary)", fontSize: "var(--ciq-text-sm)" }}>
                       {new Date(u.date).toLocaleString()}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text)", fontWeight: 500 }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text)", fontWeight: 500 }}>
                       {u.productTitle}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text-secondary)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text-secondary)" }}>
                       {formatFieldLabel(u.fieldKey)}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)" }}>
                       <UpdateStatusBadge status={u.status} />
                     </td>
                     <td
                       style={{
-                        padding: "var(--ciq-space-3) var(--ciq-space-4)",
+                        padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)",
                         fontSize: "var(--ciq-text-xs)",
                         color: u.errorMessage ? "var(--ciq-critical)" : "var(--ciq-text-muted)",
                       }}

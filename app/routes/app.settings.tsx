@@ -155,63 +155,111 @@ export default function SettingsPage() {
       </s-section>
 
       <s-section heading="Catalog checks">
-        <div className="ciq-card">
-          <Form
-            method="post"
+        <Form
+          method="post"
+          style={{
+            display: "flex",
+            gap: "var(--ciq-space-3)",
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          <input type="hidden" name="intent" value="update_rules" />
+          <label
+            htmlFor="settings-catalog-type"
+            style={{ fontSize: "var(--ciq-text-sm)", fontWeight: 500, color: "var(--ciq-text)" }}
+          >
+            Store type:
+          </label>
+          <select
+            id="settings-catalog-type"
+            name="catalogType"
+            defaultValue={shop.catalogType}
             style={{
-              display: "flex",
-              gap: "var(--ciq-space-3)",
-              alignItems: "center",
-              flexWrap: "wrap",
+              padding: "var(--ciq-space-2) var(--ciq-space-3)",
+              borderRadius: "var(--ciq-radius-sm)",
+              border: "1px solid var(--ciq-border-strong)",
+              background: "var(--ciq-surface)",
+              color: "var(--ciq-text)",
+              fontSize: "var(--ciq-text-sm)",
             }}
           >
-            <input type="hidden" name="intent" value="update_rules" />
-            <label
-              htmlFor="settings-catalog-type"
-              style={{ fontSize: "var(--ciq-text-sm)", fontWeight: 500, color: "var(--ciq-text)" }}
-            >
-              Store type:
-            </label>
-            <select
-              id="settings-catalog-type"
-              name="catalogType"
-              defaultValue={shop.catalogType}
-              style={{
-                padding: "var(--ciq-space-2) var(--ciq-space-3)",
-                borderRadius: "var(--ciq-radius-sm)",
-                border: "1px solid var(--ciq-border-strong)",
-                background: "var(--ciq-surface)",
-                color: "var(--ciq-text)",
-                fontSize: "var(--ciq-text-sm)",
-              }}
-            >
-              <option value="fashion">Fashion &amp; Apparel (includes size, color, material, fit checks)</option>
-              <option value="general">General Catalog (basic product checks only)</option>
-            </select>
-            <button type="submit" className="ciq-tab ciq-tab--active">
-              Save
-            </button>
-          </Form>
+            <option value="fashion">Fashion &amp; Apparel (includes size, color, material, fit checks)</option>
+            <option value="general">General Catalog (basic product checks only)</option>
+          </select>
+          <button type="submit" className="ciq-tab ciq-tab--active">
+            Save
+          </button>
+        </Form>
+      </s-section>
+
+      <s-section heading="Current plan">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "var(--ciq-space-3)",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "var(--ciq-text-lg)", fontWeight: 600, color: "var(--ciq-text)" }}>
+              {billing.plan.name}
+            </div>
+            <div style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
+              {billing.plan.description}
+            </div>
+          </div>
+          <div style={{ fontSize: "var(--ciq-text-kpi)", fontWeight: 650, color: "var(--ciq-text)" }}>
+            ${billing.plan.monthlyPriceUsd}
+            <span style={{ fontSize: "var(--ciq-text-xs)", fontWeight: 400, color: "var(--ciq-text-muted)" }}>
+              /month
+            </span>
+          </div>
         </div>
       </s-section>
 
       <s-section heading="AI usage this month">
-        <div className="ciq-card">
-          <s-paragraph>
-            <strong>Current plan:</strong> {billing.plan.name} ($
-            {billing.plan.monthlyPriceUsd}/month)
-          </s-paragraph>
-          <s-paragraph>
-            <strong>Products:</strong> {billing.usage.productCount} of{" "}
-            {billing.plan.maxProducts}
-          </s-paragraph>
-          <s-paragraph>
-            <strong>AI requests used:</strong> {billing.usage.aiRequests} of{" "}
-            {billing.plan.maxAiRequestsPerMonth}
-          </s-paragraph>
-          <s-paragraph>
-            <strong>Fields drafted:</strong> {billing.usage.aiFieldsGenerated}
-          </s-paragraph>
+        <div className="ciq-divider-list">
+          <div style={{ paddingBottom: "var(--ciq-space-3)", borderBottom: "1px solid var(--ciq-border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text)" }}>
+              <span>Products</span>
+              <strong>
+                {billing.usage.productCount} of {billing.plan.maxProducts}
+              </strong>
+            </div>
+            <div className="ciq-progress-track">
+              <div
+                className="ciq-progress-fill"
+                style={{
+                  width: `${Math.min(100, Math.round((billing.usage.productCount / Math.max(1, billing.plan.maxProducts)) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div style={{ padding: "var(--ciq-space-3) 0", borderBottom: "1px solid var(--ciq-border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text)" }}>
+              <span>AI requests used</span>
+              <strong>
+                {billing.usage.aiRequests} of {billing.plan.maxAiRequestsPerMonth}
+              </strong>
+            </div>
+            <div className="ciq-progress-track">
+              <div
+                className="ciq-progress-fill"
+                style={{
+                  width: `${Math.min(100, Math.round((billing.usage.aiRequests / Math.max(1, billing.plan.maxAiRequestsPerMonth)) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="ciq-compact-row" style={{ paddingTop: "var(--ciq-space-3)" }}>
+            <span>Fields drafted this period</span>
+            <strong>{billing.usage.aiFieldsGenerated}</strong>
+          </div>
         </div>
       </s-section>
 
@@ -235,24 +283,18 @@ export default function SettingsPage() {
           you will not be charged.
         </p>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-            gap: "var(--ciq-space-3)",
-          }}
-        >
+        <div className="ciq-stat-grid--4">
           {plans.map((plan) => {
             const isCurrent = plan.id === billing.plan.id;
             return (
               <div
                 key={plan.id}
-                className="ciq-card"
-                style={
-                  isCurrent
-                    ? { border: "2px solid var(--ciq-accent)" }
-                    : undefined
-                }
+                style={{
+                  padding: "var(--ciq-space-3)",
+                  borderRadius: "var(--ciq-radius-sm)",
+                  borderTop: isCurrent ? "3px solid var(--ciq-accent)" : "1px solid var(--ciq-border)",
+                  background: isCurrent ? "var(--ciq-surface-subdued)" : "transparent",
+                }}
               >
                 <div style={{ fontWeight: 600, fontSize: "var(--ciq-text-base)", color: "var(--ciq-text)" }}>
                   {plan.name}

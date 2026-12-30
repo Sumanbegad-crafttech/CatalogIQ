@@ -221,6 +221,7 @@ export default function BulkOptimizationPage() {
   const [productPage, setProductPage] = useState(1);
   const [suggestionPage, setSuggestionPage] = useState(1);
   const [confirmApplyOpen, setConfirmApplyOpen] = useState(false);
+  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null);
   const [polledJob, setPolledJob] = useState<JobSnapshot | null>(null);
   const lastToastedRef = useRef<string | null>(null);
 
@@ -363,28 +364,44 @@ export default function BulkOptimizationPage() {
         </s-section>
       )}
 
-      {activeJob && (
-        <s-section heading="Batch progress">
-          <div className="ciq-card ciq-card--subdued">
-            <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center", flexWrap: "wrap" }}>
-              <strong style={{ color: "var(--ciq-text)" }}>{formatJobType(activeJob.type)}</strong>
-              <JobStatusBadge status={activeJob.status} />
-              <span style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
-                {activeJob.processedItems} of {activeJob.totalItems || "?"} done (
-                {activeJob.successItems} succeeded, {activeJob.failedItems} failed)
-              </span>
-            </div>
-            {isJobRunning && (
+      {activeJob && (isJobRunning || dismissedJobId !== activeJob.id) && (
+        <s-section>
+          {isJobRunning ? (
+            <div>
+              <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center", flexWrap: "wrap" }}>
+                <strong style={{ color: "var(--ciq-text)" }}>{formatJobType(activeJob.type)}</strong>
+                <JobStatusBadge status={activeJob.status} />
+                <span style={{ fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
+                  {activeJob.processedItems} of {activeJob.totalItems || "?"} done (
+                  {activeJob.successItems} succeeded, {activeJob.failedItems} failed)
+                </span>
+              </div>
               <p style={{ margin: "var(--ciq-space-2) 0 0 0", fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-muted)" }}>
                 You can leave this page, we will keep working.
               </p>
-            )}
-            {activeJob.errorSummary && (
-              <p style={{ margin: "var(--ciq-space-2) 0 0 0", fontSize: "var(--ciq-text-xs)", color: "var(--ciq-critical)" }}>
-                {activeJob.errorSummary}
-              </p>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="ciq-dismiss-banner">
+              <div style={{ display: "flex", gap: "var(--ciq-space-2)", alignItems: "center", flexWrap: "wrap" }}>
+                <strong>{formatJobType(activeJob.type)}</strong>
+                <JobStatusBadge status={activeJob.status} />
+                <span style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-text-secondary)" }}>
+                  {activeJob.successItems} succeeded, {activeJob.failedItems} failed
+                </span>
+                {activeJob.errorSummary && (
+                  <span style={{ fontSize: "var(--ciq-text-xs)", color: "var(--ciq-critical)" }}>
+                    — {activeJob.errorSummary}
+                  </span>
+                )}
+              </div>
+              <s-button
+                variant="tertiary"
+                onClick={() => setDismissedJobId(activeJob.id)}
+              >
+                Dismiss
+              </s-button>
+            </div>
+          )}
         </s-section>
       )}
 
@@ -418,7 +435,7 @@ export default function BulkOptimizationPage() {
           ))}
         </div>
 
-        <div className="ciq-card" style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", marginBottom: "var(--ciq-space-3)" }}>
+        <div className="ciq-divider-list" style={{ marginBottom: "var(--ciq-space-3)" }}>
           {pagedProducts.length === 0 ? (
             <EmptyState
               icon="info"
@@ -430,14 +447,8 @@ export default function BulkOptimizationPage() {
             pagedProducts.map((p) => (
               <label
                 key={p.id}
-                style={{
-                  display: "flex",
-                  gap: "var(--ciq-space-2)",
-                  padding: "6px 2px",
-                  fontSize: "var(--ciq-text-sm)",
-                  color: "var(--ciq-text)",
-                  alignItems: "center",
-                }}
+                className="ciq-compact-row"
+                style={{ justifyContent: "flex-start", cursor: "pointer" }}
               >
                 <input
                   type="checkbox"
@@ -446,7 +457,7 @@ export default function BulkOptimizationPage() {
                 />
                 <span>
                   {p.title}{" "}
-                  <span style={{ color: "var(--ciq-text-muted)" }}>
+                  <span style={{ color: "var(--ciq-text-muted)", fontSize: "var(--ciq-text-xs)" }}>
                     (Score: {p.healthScore ?? "—"}, {p.openIssues} open issues)
                   </span>
                 </span>
@@ -493,18 +504,12 @@ export default function BulkOptimizationPage() {
           />
         ) : (
           <>
-            <div className="ciq-card" style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", marginBottom: "var(--ciq-space-3)" }}>
+            <div className="ciq-divider-list" style={{ marginBottom: "var(--ciq-space-3)" }}>
               {pagedSuggestions.map((s) => (
                 <label
                   key={s.id}
-                  style={{
-                    display: "flex",
-                    gap: "var(--ciq-space-2)",
-                    padding: "6px 2px",
-                    fontSize: "var(--ciq-text-sm)",
-                    color: "var(--ciq-text)",
-                    alignItems: "flex-start",
-                  }}
+                  className="ciq-compact-row"
+                  style={{ justifyContent: "flex-start", alignItems: "flex-start", cursor: "pointer" }}
                 >
                   <input
                     type="checkbox"
@@ -555,7 +560,7 @@ export default function BulkOptimizationPage() {
             message="No Shopify updates recorded yet."
           />
         ) : (
-          <div className="ciq-card" style={{ padding: 0, overflowX: "auto" }}>
+          <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr
@@ -566,11 +571,11 @@ export default function BulkOptimizationPage() {
                     color: "var(--ciq-text-muted)",
                   }}
                 >
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Date</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Product</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Field</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Status</th>
-                  <th style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontWeight: 600 }}>Details</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3) var(--ciq-space-2) 0", fontWeight: 600 }}>Date</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Product</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Field</th>
+                  <th style={{ padding: "var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Status</th>
+                  <th style={{ padding: "var(--ciq-space-2) 0 var(--ciq-space-2) var(--ciq-space-3)", fontWeight: 600 }}>Details</th>
                 </tr>
               </thead>
               <tbody>
@@ -584,21 +589,21 @@ export default function BulkOptimizationPage() {
                           : "1px solid var(--ciq-border)",
                     }}
                   >
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
+                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-3) var(--ciq-space-3) 0", fontSize: "var(--ciq-text-sm)", color: "var(--ciq-text-secondary)" }}>
                       {new Date(h.createdAt).toLocaleString()}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text)", fontWeight: 500 }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text)", fontWeight: 500 }}>
                       {h.productTitle}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)", color: "var(--ciq-text-secondary)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)", color: "var(--ciq-text-secondary)" }}>
                       {formatFieldLabel(h.fieldKey)}
                     </td>
-                    <td style={{ padding: "var(--ciq-space-3) var(--ciq-space-4)" }}>
+                    <td style={{ padding: "var(--ciq-space-3)" }}>
                       <UpdateStatusBadge status={h.status} />
                     </td>
                     <td
                       style={{
-                        padding: "var(--ciq-space-3) var(--ciq-space-4)",
+                        padding: "var(--ciq-space-3) 0 var(--ciq-space-3) var(--ciq-space-3)",
                         fontSize: "var(--ciq-text-xs)",
                         color: h.errorMessage ? "var(--ciq-critical)" : "var(--ciq-text-muted)",
                       }}
