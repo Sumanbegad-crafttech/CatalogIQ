@@ -100,6 +100,49 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
 
+    if (intent === "generate_all_ai_for_product") {
+      const productId = String(formData.get("productId") ?? "");
+      const fields = formData
+        .getAll("fields")
+        .map(String)
+        .filter(Boolean) as EnrichableField[];
+
+      if (fields.length === 0) {
+        return Response.json(
+          { ok: false, error: "No AI-fixable fields found for this product." },
+          { status: 400 },
+        );
+      }
+
+      const uniqueFields = Array.from(new Set(fields));
+      const res = await generateSuggestionsForProduct(shop.id, productId, {
+        requestedFields: uniqueFields,
+      });
+
+      const created = await db.aiSuggestion.findMany({
+        where: {
+          id: { in: res.suggestionIds },
+          shopId: shop.id,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      return Response.json({
+        ok: true,
+        intent,
+        message: `Generated ${created.length} draft suggestion(s) for review.`,
+        suggestions: created.map((s) => ({
+          id: s.id,
+          fieldKey: s.fieldKey,
+          originalValue: s.originalValue,
+          suggestedValue: s.suggestedValue,
+          explanation: s.explanation,
+          evidenceStatus: s.evidenceStatus,
+          status: s.status,
+        })),
+      });
+    }
+
     if (intent === "apply_suggestion") {
       const suggestionId = String(formData.get("suggestionId") ?? "");
       const res = await applyApprovedSuggestion(shop.id, suggestionId, { admin });

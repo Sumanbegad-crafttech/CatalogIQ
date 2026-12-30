@@ -52,3 +52,14 @@ npx.cmd shopify app dev --use-localhost -c local
 - [ ] **Rejected**: Shows rejection date and **Restore to pending** (never shows Apply directly).
 - [ ] **Failed**: Shows plain-language error message and **Retry** button.
 - [ ] Consistent status badge colors appear across all tabs.
+
+## 7. In-Place Issue Fix & Full UX Polish (Stage 1 & Stage 2)
+- [ ] Navigation order & plain labels: **Home**, **Products and Issues**, **AI Suggestions**, **Bulk Optimization**, **Reports**, **Settings**.
+- [ ] **Home**: Dynamic **Next best step** card + single primary CTA changes with store state; dismissible **3-step setup checklist**; friendly job message (*"You can leave this page, we will keep working"*).
+- [ ] **Products and Issues**: One-click filter chips, severity chips, debounced search, Polaris icon severity badges (no emoji), human score labels (*Needs work · 5 issues*).
+- [ ] **Quick-Fix modal**: Clicking an issue badge on the list opens inline fix (`Generate suggestion` / `Save and apply` / `Open in Shopify`).
+- [ ] **Group by issue type**: Shows affected product counts and **Fix these products** links straight to Bulk Optimization with fields pre-selected.
+- [ ] **Product Detail**: Severity-grouped `#fix-panel`, **Fix all with AI**, `X of Y issues fixed` progress line, **Previous / Next product** buttons, preserved back-link filters.
+- [ ] **Bulk Optimization**: Pagination on product & approved lists, **ConfirmModal** before applying changes, friendly status badges.
+- [ ] **Settings**: Clearly shows **`Test mode: billing is not live`**, confirmation modal before plan switches, save toast.
+- [ ] **Accessibility**: Tab navigation shows clear blue `:focus-visible` outline; narrow widths do not overflow horizontally.

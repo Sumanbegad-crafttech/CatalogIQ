@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ApprovalDecision, SuggestionStatus } from "@prisma/client";
 import type {
   ActionFunctionArgs,
@@ -6,6 +6,7 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { Form, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import db from "../db.server";
 import { requireShop } from "../services/auth.server";
@@ -25,6 +26,10 @@ import {
   type ApplySuggestionResult,
 } from "../services/product-update.server";
 import { SuggestionStatusBadge } from "../components/SuggestionStatusBadge";
+import {
+  PageHelpSection,
+  formatFieldLabel,
+} from "../components/ui";
 
 const TAB_CONFIG: Array<{
   id: SuggestionTab;
@@ -372,7 +377,14 @@ export default function SuggestionsReviewPage() {
   const { tab, counts, products, filters, pagination, suggestions } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
   const [, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (fetcher.data?.message) {
+      shopify.toast.show(fetcher.data.message);
+    }
+  }, [fetcher.data, shopify]);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -795,7 +807,7 @@ export default function SuggestionsReviewPage() {
                         <strong>{s.productTitle}</strong>
                       </s-link>
                       <span style={{ fontSize: "13px", color: "#374151" }}>
-                        Field: <strong>{s.fieldKey}</strong>
+                        Field: <strong>{formatFieldLabel(s.fieldKey)}</strong>
                       </span>
                       <SuggestionStatusBadge status={s.status} />
                       {tab === "pending" && s.evidenceStatus === "NEEDS_CONFIRMATION" && (
@@ -1028,6 +1040,14 @@ export default function SuggestionsReviewPage() {
           </div>
         )}
       </s-section>
+
+      <PageHelpSection
+        items={[
+          "Nothing in Pending review changes your store until you Approve and Apply it.",
+          "Edit & Approve lets you tweak the wording — your edited text always wins over the AI draft.",
+          "Rejected suggestions stay safe in the Rejected tab and can be restored to Pending review anytime.",
+        ]}
+      />
     </s-page>
   );
 }

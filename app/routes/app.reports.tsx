@@ -3,6 +3,12 @@ import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { requireShop } from "../services/auth.server";
 import { getCatalogReport } from "../services/reporting.server";
+import {
+  JobStatusBadge,
+  PageHelpSection,
+  UpdateStatusBadge,
+  formatFieldLabel,
+} from "../components/ui";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireShop(request);
@@ -20,7 +26,7 @@ function MetricBox({ label, value }: { label: string; value: string | number }) 
         background: "#ffffff",
       }}
     >
-      <div style={{ fontSize: "12px", color: "#616161", marginBottom: "4px" }}>
+      <div style={{ fontSize: "12px", color: "#4b5563", marginBottom: "4px" }}>
         {label}
       </div>
       <div style={{ fontSize: "20px", fontWeight: 600, color: "#1a1a1a" }}>
@@ -37,10 +43,12 @@ function ScoreTrendChart({
 }) {
   if (points.length === 0) {
     return (
-      <s-paragraph>
-        No completed scans yet. Run an audit from the{" "}
-        <s-link href="/app">Dashboard</s-link> to start tracking score trends.
-      </s-paragraph>
+      <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+        <s-paragraph>
+          No scans completed yet. <s-link href="/app">Run your first scan on Home</s-link>{" "}
+          to start tracking your product data score over time.
+        </s-paragraph>
+      </s-box>
     );
   }
 
@@ -65,7 +73,7 @@ function ScoreTrendChart({
         viewBox={`0 0 ${width} ${height}`}
         style={{ maxWidth: `${width}px`, background: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}
         role="img"
-        aria-label="Catalog Health Score Trend"
+        aria-label="Product data score trend over time"
       >
         <line x1={pad} y1={pad} x2={width - pad} y2={pad} stroke="#e5e7eb" strokeDasharray="4" />
         <line x1={pad} y1={height / 2} x2={width - pad} y2={height / 2} stroke="#e5e7eb" strokeDasharray="4" />
@@ -97,8 +105,12 @@ export default function ReportsPage() {
   const { report } = useLoaderData<typeof loader>();
 
   return (
-    <s-page heading="Catalog Health Reports">
-      <s-section heading="Summary Metrics">
+    <s-page heading="Reports">
+      <s-button slot="primary-action" href="/app/products?filter=with_issues">
+        Fix issues
+      </s-button>
+
+      <s-section heading="Catalog summary">
         <div
           style={{
             display: "grid",
@@ -106,24 +118,24 @@ export default function ReportsPage() {
             gap: "12px",
           }}
         >
-          <MetricBox label="Products Scanned" value={report.productsScanned} />
-          <MetricBox label="Issues Found (Total)" value={report.issuesFoundTotal} />
-          <MetricBox label="Issues Resolved" value={report.issuesResolved} />
-          <MetricBox label="Remaining Open" value={report.openIssues} />
-          <MetricBox label="AI Generated" value={report.suggestionsGenerated} />
-          <MetricBox label="AI Approved" value={report.suggestionsApproved} />
-          <MetricBox label="AI Rejected" value={report.suggestionsRejected} />
-          <MetricBox label="AI Applied" value={report.suggestionsApplied} />
+          <MetricBox label="Products scanned" value={report.productsScanned} />
+          <MetricBox label="Issues found" value={report.issuesFoundTotal} />
+          <MetricBox label="Issues fixed" value={report.issuesResolved} />
+          <MetricBox label="Still open" value={report.openIssues} />
+          <MetricBox label="AI drafts created" value={report.suggestionsGenerated} />
+          <MetricBox label="Approved" value={report.suggestionsApproved} />
+          <MetricBox label="Rejected" value={report.suggestionsRejected} />
+          <MetricBox label="Applied to Shopify" value={report.suggestionsApplied} />
           <MetricBox
-            label="Score (First Scan)"
+            label="First scan score"
             value={report.scoreBefore !== null ? `${report.scoreBefore}` : "—"}
           />
           <MetricBox
-            label="Score (Latest Scan)"
+            label="Latest score"
             value={report.scoreAfter !== null ? `${report.scoreAfter}` : "—"}
           />
           <MetricBox
-            label="Score Change"
+            label="Score change"
             value={
               report.scoreDelta !== null
                 ? `${report.scoreDelta >= 0 ? "+" : ""}${report.scoreDelta}`
@@ -131,21 +143,28 @@ export default function ReportsPage() {
             }
           />
         </div>
-        <p style={{ fontSize: "12px", color: "#616161", marginTop: "10px" }}>
-          All numbers are computed strictly from stored CatalogIQ records. The
-          score follows the documented rule weights in{" "}
-          <code>docs/SCORING.md</code> and does not promise search rankings or
-          sales outcomes.
+        <p style={{ fontSize: "12px", color: "#4b5563", marginTop: "10px" }}>
+          All numbers come directly from your saved CatalogIQ activity. The
+          product data score reflects completeness only — it does not guarantee
+          search rankings or sales.
         </p>
       </s-section>
 
-      <s-section heading="Catalog Health Score Trend">
+      <s-section heading="Product data score over time">
+        <p style={{ fontSize: "13px", color: "#4b5563", margin: "0 0 10px 0" }}>
+          Compares your first scan score to each new scan as you fix missing product details.
+        </p>
         <ScoreTrendChart points={report.scoreTrend} />
       </s-section>
 
-      <s-section heading="Scan History">
+      <s-section heading="Scan history">
         {report.scanHistory.length === 0 ? (
-          <s-paragraph>No scans recorded yet.</s-paragraph>
+          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+            <s-paragraph>
+              No scans yet. <s-link href="/app">Go to Home</s-link> to run your
+              first scan.
+            </s-paragraph>
+          </s-box>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -153,9 +172,9 @@ export default function ReportsPage() {
                 <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
                   <th style={{ padding: "8px" }}>Date</th>
                   <th style={{ padding: "8px" }}>Status</th>
-                  <th style={{ padding: "8px" }}>Processed</th>
-                  <th style={{ padding: "8px" }}>Issues Found</th>
-                  <th style={{ padding: "8px" }}>Catalog Score</th>
+                  <th style={{ padding: "8px" }}>Products checked</th>
+                  <th style={{ padding: "8px" }}>Issues found</th>
+                  <th style={{ padding: "8px" }}>Score</th>
                 </tr>
               </thead>
               <tbody>
@@ -164,9 +183,11 @@ export default function ReportsPage() {
                     <td style={{ padding: "8px" }}>
                       {new Date(s.date).toLocaleString()}
                     </td>
-                    <td style={{ padding: "8px" }}>{s.status}</td>
                     <td style={{ padding: "8px" }}>
-                      {s.processedProducts} / {s.totalProducts}
+                      <JobStatusBadge status={s.status} />
+                    </td>
+                    <td style={{ padding: "8px" }}>
+                      {s.processedProducts} of {s.totalProducts}
                     </td>
                     <td style={{ padding: "8px" }}>{s.issuesFound}</td>
                     <td style={{ padding: "8px" }}>
@@ -180,9 +201,14 @@ export default function ReportsPage() {
         )}
       </s-section>
 
-      <s-section heading="Shopify Update History">
+      <s-section heading="Shopify update history">
         {report.updateHistory.length === 0 ? (
-          <s-paragraph>No Shopify product updates recorded yet.</s-paragraph>
+          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+            <s-paragraph>
+              No Shopify updates yet. Review and apply approved changes in{" "}
+              <s-link href="/app/suggestions?tab=approved">AI Suggestions</s-link>.
+            </s-paragraph>
+          </s-box>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -202,10 +228,12 @@ export default function ReportsPage() {
                       {new Date(u.date).toLocaleString()}
                     </td>
                     <td style={{ padding: "8px" }}>{u.productTitle}</td>
-                    <td style={{ padding: "8px" }}>{u.fieldKey}</td>
-                    <td style={{ padding: "8px" }}>{u.status}</td>
-                    <td style={{ padding: "8px", fontSize: "12px" }}>
-                      {u.errorMessage ?? "OK"}
+                    <td style={{ padding: "8px" }}>{formatFieldLabel(u.fieldKey)}</td>
+                    <td style={{ padding: "8px" }}>
+                      <UpdateStatusBadge status={u.status} />
+                    </td>
+                    <td style={{ padding: "8px", fontSize: "12px", color: u.errorMessage ? "#991b1b" : "#4b5563" }}>
+                      {u.errorMessage ?? "Updated successfully"}
                     </td>
                   </tr>
                 ))}
@@ -214,6 +242,13 @@ export default function ReportsPage() {
           </div>
         )}
       </s-section>
+
+      <PageHelpSection
+        items={[
+          "Scan your catalog again after fixing issues to see your updated score on the chart.",
+          "Every applied change is logged under Shopify update history.",
+        ]}
+      />
     </s-page>
   );
 }

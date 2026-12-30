@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { Form, useActionData, useLoaderData } from "react-router";
+import { Form, useActionData, useLoaderData, useSubmit } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import db from "../db.server";
 import { requireShop } from "../services/auth.server";
@@ -11,8 +13,14 @@ import {
   PLAN_LIST,
   getShopBillingState,
   setShopPlanTestMode,
+  type PlanConfig,
   type PlanId,
 } from "../services/billing.server";
+import {
+  ConfirmModal,
+  JobStatusBadge,
+  PageHelpSection,
+} from "../components/ui";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireShop(request);
@@ -68,7 +76,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await setShopPlanTestMode(shop.id, planId);
     return {
       ok: true,
-      message: `Switched to ${planId} plan (dev/test mode).`,
+      message: `Switched to ${planId} plan (Test mode: billing is not live).`,
     };
   }
 
@@ -78,42 +86,79 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function SettingsPage() {
   const { shop, lastSync, billing, plans } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const submit = useSubmit();
+  const shopify = useAppBridge();
+  const [confirmPlan, setConfirmPlan] = useState<PlanConfig | null>(null);
+
+  useEffect(() => {
+    if (actionData?.message) {
+      shopify.toast.show(actionData.message);
+    }
+  }, [actionData, shopify]);
+
+  const handleConfirmPlanChange = () => {
+    if (!confirmPlan) return;
+    const fd = new FormData();
+    fd.set("intent", "change_plan");
+    fd.set("planId", confirmPlan.id);
+    submit(fd, { method: "POST" });
+    setConfirmPlan(null);
+  };
 
   return (
-    <s-page heading="Settings & Billing">
+    <s-page heading="Settings">
+      {confirmPlan && (
+        <ConfirmModal
+          title={`Switch to ${confirmPlan.name} plan?`}
+          description={`Test mode: billing is not live. You will not be charged. This switches your store limit to ${confirmPlan.maxProducts} products and ${confirmPlan.maxAiRequestsPerMonth} AI requests per month.`}
+          confirmLabel={`Switch to ${confirmPlan.name}`}
+          onConfirm={handleConfirmPlanChange}
+          onCancel={() => setConfirmPlan(null)}
+        />
+      )}
+
       {actionData?.message && (
         <s-section>
           <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
             <s-paragraph>
-              <strong>{actionData.ok ? "Saved:" : "Error:"}</strong>{" "}
+              <strong>{actionData.ok ? "Saved:" : "Notice:"}</strong>{" "}
               {actionData.message}
             </s-paragraph>
           </s-box>
         </s-section>
       )}
 
-      <s-section heading="Store & Sync Status">
+      <s-section heading="Store connection">
         <s-paragraph>
-          <strong>Store Domain:</strong> {shop.domain}
+          <strong>Store:</strong> {shop.domain}
         </s-paragraph>
         <s-paragraph>
-          <strong>Status:</strong> {shop.isActive ? "Active" : "Inactive"} ·{" "}
+          <strong>Status:</strong> {shop.isActive ? "Connected" : "Inactive"} ·{" "}
           <strong>Installed:</strong>{" "}
           {new Date(shop.installedAt).toLocaleDateString()}
         </s-paragraph>
         <s-paragraph>
-          <strong>Last Product Sync:</strong>{" "}
-          {lastSync
-            ? `${lastSync.status} (${lastSync.processedItems} products${lastSync.completedAt ? `, ${new Date(lastSync.completedAt).toLocaleString()}` : ""})`
-            : "Never synced"}
+          <strong>Last product import:</strong>{" "}
+          {lastSync ? (
+            <>
+              <JobStatusBadge status={lastSync.status} />{" "}
+              ({lastSync.processedItems} products
+              {lastSync.completedAt
+                ? `, ${new Date(lastSync.completedAt).toLocaleString()}`
+                : ""}
+              )
+            </>
+          ) : (
+            "Not imported yet"
+          )}
         </s-paragraph>
       </s-section>
 
-      <s-section heading="Catalog Rules Configuration">
+      <s-section heading="Catalog checks">
         <Form method="post" style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <input type="hidden" name="intent" value="update_rules" />
           <label htmlFor="settings-catalog-type" style={{ fontSize: "13px", fontWeight: 500 }}>
-            Catalog type:
+            Store type:
           </label>
           <select
             id="settings-catalog-type"
@@ -121,8 +166,8 @@ export default function SettingsPage() {
             defaultValue={shop.catalogType}
             style={{ padding: "7px 10px", borderRadius: "6px", border: "1px solid #c9cccf" }}
           >
-            <option value="fashion">Fashion &amp; Apparel (full apparel rules)</option>
-            <option value="general">General Catalog (common rules only)</option>
+            <option value="fashion">Fashion &amp; Apparel (includes size, color, material, fit checks)</option>
+            <option value="general">General Catalog (basic product checks only)</option>
           </select>
           <button
             type="submit"
@@ -140,28 +185,44 @@ export default function SettingsPage() {
         </Form>
       </s-section>
 
-      <s-section heading="Usage This Billing Period">
+      <s-section heading="AI usage this month">
         <s-paragraph>
-          <strong>Current Plan:</strong> {billing.plan.name} ($
-          {billing.plan.monthlyPriceUsd}/month · {billing.status}
-          {billing.isTest ? " · Test Mode" : ""})
+          <strong>Current plan:</strong> {billing.plan.name} ($
+          {billing.plan.monthlyPriceUsd}/month)
         </s-paragraph>
         <s-paragraph>
-          <strong>Products:</strong> {billing.usage.productCount} /{" "}
+          <strong>Products:</strong> {billing.usage.productCount} of{" "}
           {billing.plan.maxProducts}
         </s-paragraph>
         <s-paragraph>
-          <strong>AI Requests:</strong> {billing.usage.aiRequests} /{" "}
+          <strong>AI requests used:</strong> {billing.usage.aiRequests} of{" "}
           {billing.plan.maxAiRequestsPerMonth}
         </s-paragraph>
         <s-paragraph>
-          <strong>AI Fields Generated:</strong>{" "}
-          {billing.usage.aiFieldsGenerated} · <strong>Tokens Used:</strong>{" "}
-          {billing.usage.aiTokens}
+          <strong>Fields drafted:</strong> {billing.usage.aiFieldsGenerated}
         </s-paragraph>
       </s-section>
 
-      <s-section heading="Plans (Hypotheses — Dev Test Mode)">
+      <s-section heading="Plans">
+        <div
+          style={{
+            background: "#fef3c7",
+            color: "#92400e",
+            border: "1px solid #fcd34d",
+            borderRadius: "8px",
+            padding: "10px 12px",
+            marginBottom: "12px",
+            fontSize: "13px",
+            fontWeight: 600,
+          }}
+        >
+          Test mode: billing is not live
+        </div>
+        <p style={{ fontSize: "12px", color: "#4b5563", margin: "0 0 12px 0" }}>
+          Switching plans here only tests app limits on your development store —
+          you will not be charged.
+        </p>
+
         <div
           style={{
             display: "grid",
@@ -186,71 +247,44 @@ export default function SettingsPage() {
                 </div>
                 <div style={{ fontSize: "22px", fontWeight: 700, margin: "6px 0" }}>
                   ${plan.monthlyPriceUsd}
-                  <span style={{ fontSize: "12px", fontWeight: 400, color: "#616161" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 400, color: "#4b5563" }}>
                     /month
                   </span>
                 </div>
                 <p style={{ fontSize: "12px", color: "#4b5563", minHeight: "36px" }}>
                   {plan.description}
                 </p>
-                <Form method="post">
-                  <input type="hidden" name="intent" value="change_plan" />
-                  <input type="hidden" name="planId" value={plan.id} />
-                  <button
-                    type="submit"
-                    disabled={isCurrent}
-                    style={{
-                      width: "100%",
-                      padding: "7px 12px",
-                      borderRadius: "6px",
-                      border: isCurrent ? "1px solid #008060" : "none",
-                      background: isCurrent ? "#f0fdf4" : "#1a1a1a",
-                      color: isCurrent ? "#065f46" : "#ffffff",
-                      cursor: isCurrent ? "default" : "pointer",
-                      fontSize: "13px",
-                    }}
-                  >
-                    {isCurrent ? "Current Plan" : `Switch to ${plan.name}`}
-                  </button>
-                </Form>
+                <button
+                  type="button"
+                  disabled={isCurrent}
+                  onClick={() => setConfirmPlan(plan)}
+                  style={{
+                    width: "100%",
+                    padding: "7px 12px",
+                    borderRadius: "6px",
+                    border: isCurrent ? "1px solid #008060" : "none",
+                    background: isCurrent ? "#f0fdf4" : "#1a1a1a",
+                    color: isCurrent ? "#065f46" : "#ffffff",
+                    cursor: isCurrent ? "default" : "pointer",
+                    fontSize: "13px",
+                  }}
+                >
+                  {isCurrent ? "Current plan" : `Switch to ${plan.name}`}
+                </button>
               </div>
             );
           })}
         </div>
-        <p style={{ fontSize: "12px", color: "#616161", marginTop: "10px" }}>
-          Prices above are initial hypotheses from Blueprint Section 16. Plan
-          switching here runs in dev/test mode; production billing will use
-          Shopify Billing API / Managed Pricing before live launch.
-        </p>
       </s-section>
 
-      <s-section heading="Help, Support &amp; FAQ">
-        <s-unordered-list>
-          <s-list-item>
-            <strong>Will AI ever change my live products automatically?</strong>{" "}
-            No. Every AI draft is saved as <code>PENDING</code> and can only be
-            written to Shopify after you explicitly Approve or Edit &amp; Approve
-            it.
-          </s-list-item>
-          <s-list-item>
-            <strong>Does CatalogIQ guarantee Google rankings or sales?</strong>{" "}
-            No. The Catalog Health Score reflects only CatalogIQ&apos;s
-            documented deterministic data-quality rules in{" "}
-            <code>docs/SCORING.md</code>.
-          </s-list-item>
-          <s-list-item>
-            <strong>What happens if I uninstall CatalogIQ?</strong> Access
-            sessions are removed immediately on uninstall, and all shop data is
-            permanently deleted when Shopify sends the mandatory{" "}
-            <code>shop/redact</code> compliance webhook.
-          </s-list-item>
-          <s-list-item>
-            <strong>Support contact:</strong> Configure your public support
-            email (e.g. <code>support@your-domain.com</code>) before Shopify App
-            Store submission.
-          </s-list-item>
-        </s-unordered-list>
-      </s-section>
+      <PageHelpSection
+        title="Help &amp; FAQ"
+        items={[
+          "Will AI ever change my live products automatically? No — every draft waits for your approval and confirmation.",
+          "Does the product data score guarantee rankings or sales? No — it measures how complete your product details are.",
+          "What happens if I uninstall CatalogIQ? Sessions are removed right away and store data is deleted following Shopify privacy rules.",
+        ]}
+      />
     </s-page>
   );
 }

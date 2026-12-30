@@ -36,3 +36,5 @@
 ## Post-MVP UI/UX Improvements
 - [x] **AI Suggestions Tabbed Workflow Redesign**
   - Live-count tabs in URL (`pending`, `approved`, `applied`, `rejected`, `failed`), workflow stepper, confirmation dialog before apply, `REJECTED -> PENDING` restore, `APPROVED -> PENDING` move back, safe `APPLY_FAILED` retry, consistent status badges, pagination & product/field filters
+- [x] **Full-App UX Polish & In-Place Issue Fix (Stages 1 & 2, Steps A & B)**
+  - `docs/UX_AUDIT.md`, shared Polaris `ui.tsx` (Polaris icons, no emoji), plain navigation, dynamic Home Next Best Step + 3-step setup checklist, Products & Issues chips + debounced search + Group by issue type + Quick-Fix modal, Product Detail `#fix-panel` + **Fix all with AI** + Prev/Next product buttons, Bulk Optimization pagination + `ConfirmModal`, Reports & Settings polish (`"Test mode: billing is not live"`), global `:focus-visible` outlines

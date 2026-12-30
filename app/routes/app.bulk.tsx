@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import db from "../db.server";
 import { requireShop } from "../services/auth.server";
@@ -14,6 +15,15 @@ import {
 } from "../schemas/ai-enrichment.schema";
 import { enqueueAiEnrichment } from "../../jobs/ai-enrichment.job";
 import { enqueueBulkUpdate } from "../../jobs/bulk-update.job";
+import {
+  ConfirmModal,
+  JobStatusBadge,
+  PageHelpSection,
+  UpdateStatusBadge,
+  formatFieldLabel,
+  formatJobType,
+} from "../components/ui";
+import { SuggestionStatusBadge } from "../components/SuggestionStatusBadge";
 
 interface JobSnapshot {
   id: string;
@@ -26,15 +36,25 @@ interface JobSnapshot {
   errorSummary: string | null;
 }
 
+const PAGE_SIZE = 15;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireShop(request);
+  const url = new URL(request.url);
+  const preselectedFieldsParam = url.searchParams.get("fields") ?? "";
+  const preselectedFields = preselectedFieldsParam
+    .split(",")
+    .map((f) => f.trim())
+    .filter((f): f is EnrichableField =>
+      DEFAULT_ENRICHABLE_FIELDS.includes(f as EnrichableField),
+    );
 
   const [products, approvedSuggestions, recentHistory, recentJobs] =
     await Promise.all([
       db.product.findMany({
         where: { shopId: shop.id, deletedAt: null },
         orderBy: [{ healthScore: "asc" }, { title: "asc" }],
-        take: 100,
+        take: 200,
         include: {
           _count: {
             select: { auditIssues: { where: { status: "OPEN" } } },
@@ -51,7 +71,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           approvalRecords: { orderBy: { decidedAt: "desc" }, take: 1 },
         },
         orderBy: { reviewedAt: "desc" },
-        take: 150,
+        take: 200,
       }),
       db.updateHistory.findMany({
         where: { shopId: shop.id },
@@ -72,6 +92,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ]);
 
   return {
+    initialFields:
+      preselectedFields.length > 0
+        ? preselectedFields
+        : (["title", "description", "seoTitle", "seoDescription", "tags"] as EnrichableField[]),
     products: products.map((p) => ({
       id: p.id,
       title: p.title,
@@ -83,6 +107,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       productId: s.product.id,
       productTitle: s.product.title,
       fieldKey: s.fieldKey,
+      originalValue: s.originalValue,
       status: s.status,
       finalValue: s.approvalRecords[0]?.editedValue ?? s.suggestedValue,
     })),
@@ -125,7 +150,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return { ok: false, error: "Select at least one product to enrich." };
     }
     if (fields.length === 0) {
-      return { ok: false, error: "Select at least one field to optimize." };
+      return { ok: false, error: "Select at least one field to improve." };
     }
 
     const { job } = await enqueueAiEnrichment(shop.id, productIds, fields);
@@ -153,7 +178,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (suggestionIds.length === 0) {
       return {
         ok: false,
-        error: "Select at least one APPROVED suggestion to apply.",
+        error: "Select at least one approved change to apply.",
       };
     }
 
@@ -177,21 +202,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function BulkOptimizationPage() {
-  const { products, approvedSuggestions, recentHistory, latestJob } =
-    useLoaderData<typeof loader>();
+  const {
+    initialFields,
+    products,
+    approvedSuggestions,
+    recentHistory,
+    latestJob,
+  } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const revalidator = useRevalidator();
+  const shopify = useAppBridge();
 
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
-  const [selectedFields, setSelectedFields] = useState<EnrichableField[]>([
-    "title",
-    "description",
-    "seoTitle",
-    "seoDescription",
-    "tags",
-  ]);
+  const [selectedFields, setSelectedFields] =
+    useState<EnrichableField[]>(initialFields);
   const [selectedSuggestions, setSelectedSuggestions] = useState<string[]>([]);
+  const [productPage, setProductPage] = useState(1);
+  const [suggestionPage, setSuggestionPage] = useState(1);
+  const [confirmApplyOpen, setConfirmApplyOpen] = useState(false);
   const [polledJob, setPolledJob] = useState<JobSnapshot | null>(null);
+  const lastToastedRef = useRef<string | null>(null);
 
   const actionData = fetcher.data as
     | { ok?: boolean; error?: string; job?: JobSnapshot }
@@ -212,13 +242,32 @@ export default function BulkOptimizationPage() {
         setPolledJob(data);
         if (data.status !== "QUEUED" && data.status !== "RUNNING") {
           revalidator.revalidate();
+          if (lastToastedRef.current !== data.id) {
+            lastToastedRef.current = data.id;
+            shopify.toast.show(`${formatJobType(data.type)} finished.`);
+          }
         }
       } catch {
         // Ignore transient polling failures
       }
     }, 1500);
     return () => clearInterval(timer);
-  }, [activeJob?.id, isJobRunning, revalidator]);
+  }, [activeJob?.id, isJobRunning, revalidator, shopify]);
+
+  const productTotalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+  const pagedProducts = products.slice(
+    (productPage - 1) * PAGE_SIZE,
+    productPage * PAGE_SIZE,
+  );
+
+  const suggestionTotalPages = Math.max(
+    1,
+    Math.ceil(approvedSuggestions.length / PAGE_SIZE),
+  );
+  const pagedSuggestions = approvedSuggestions.slice(
+    (suggestionPage - 1) * PAGE_SIZE,
+    suggestionPage * PAGE_SIZE,
+  );
 
   const toggleProduct = (id: string) =>
     setSelectedProducts((prev) =>
@@ -243,7 +292,8 @@ export default function BulkOptimizationPage() {
     fetcher.submit(fd, { method: "POST" });
   };
 
-  const submitBulkApply = () => {
+  const confirmBulkApply = () => {
+    setConfirmApplyOpen(false);
     const fd = new FormData();
     fd.set("intent", "bulk_apply");
     for (const id of selectedSuggestions) fd.append("suggestionIds", id);
@@ -251,45 +301,86 @@ export default function BulkOptimizationPage() {
     setSelectedSuggestions([]);
   };
 
+  const selectedItemsForConfirm = approvedSuggestions.filter((s) =>
+    selectedSuggestions.includes(s.id),
+  );
+  const affectedProductsCount = new Set(
+    selectedItemsForConfirm.map((i) => i.productId),
+  ).size;
+
   return (
     <s-page heading="Bulk Optimization">
+      {confirmApplyOpen && (
+        <ConfirmModal
+          title="Confirm bulk Shopify update"
+          description={`You are about to update ${selectedItemsForConfirm.length} field(s) across ${affectedProductsCount} product(s) in your Shopify store.`}
+          confirmLabel="Confirm & Apply"
+          onConfirm={confirmBulkApply}
+          onCancel={() => setConfirmApplyOpen(false)}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            {selectedItemsForConfirm.slice(0, 6).map((item) => (
+              <div key={item.id} style={{ border: "1px solid #e5e7eb", borderRadius: "6px", padding: "8px", fontSize: "12px" }}>
+                <strong>{item.productTitle}</strong> · {formatFieldLabel(item.fieldKey)}
+                <div style={{ color: "#6b7280" }}>
+                  Before: {item.originalValue?.slice(0, 100) || "— (Empty)"}
+                </div>
+                <div style={{ color: "#065f46" }}>
+                  After: {item.finalValue.slice(0, 100)}
+                </div>
+              </div>
+            ))}
+            {selectedItemsForConfirm.length > 6 && (
+              <div style={{ fontSize: "12px", color: "#6b7280" }}>
+                ...and {selectedItemsForConfirm.length - 6} more approved item(s).
+              </div>
+            )}
+          </div>
+        </ConfirmModal>
+      )}
+
       {actionData?.error && (
         <s-section>
-          <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-            <s-paragraph>
-              <strong>Error:</strong> {actionData.error}
-            </s-paragraph>
-          </s-box>
+          <div style={{ background: "#fee2e2", color: "#991b1b", borderRadius: "6px", padding: "12px", fontSize: "13px" }}>
+            {actionData.error}
+          </div>
         </s-section>
       )}
 
       {activeJob && (
-        <s-section heading="Active / Latest Batch Job">
+        <s-section heading="Batch progress">
           <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-            <s-paragraph>
-              <strong>{activeJob.type}</strong> — {activeJob.status} (
-              {activeJob.processedItems} / {activeJob.totalItems || "?"} processed,{" "}
-              {activeJob.successItems} succeeded, {activeJob.failedItems} failed)
-            </s-paragraph>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+              <strong>{formatJobType(activeJob.type)}</strong>
+              <JobStatusBadge status={activeJob.status} />
+              <span style={{ fontSize: "13px", color: "#4b5563" }}>
+                {activeJob.processedItems} of {activeJob.totalItems || "?"} done (
+                {activeJob.successItems} succeeded, {activeJob.failedItems} failed)
+              </span>
+            </div>
+            {isJobRunning && (
+              <p style={{ margin: "6px 0 0 0", fontSize: "12px", color: "#4b5563" }}>
+                You can leave this page, we will keep working.
+              </p>
+            )}
             {activeJob.errorSummary && (
-              <s-paragraph>
-                <strong>Errors:</strong> {activeJob.errorSummary}
-              </s-paragraph>
+              <p style={{ margin: "6px 0 0 0", fontSize: "12px", color: "#991b1b" }}>
+                {activeJob.errorSummary}
+              </p>
             )}
           </s-box>
         </s-section>
       )}
 
-      <s-section heading="Step 1 — Generate Suggestions in Bulk">
-        <s-paragraph>
-          Choose products and fields to generate <strong>PENDING</strong> AI
-          drafts. Estimated AI requests:{" "}
-          <strong>{selectedProducts.length}</strong> product(s) ×{" "}
-          <strong>{selectedFields.length}</strong> field(s). Review all drafts in{" "}
-          <s-link href="/app/suggestions">AI Suggestions</s-link> before applying.
-        </s-paragraph>
+      <s-section heading="Step 1 — Draft suggestions for many products">
+        <p style={{ fontSize: "13px", color: "#4b5563", margin: "0 0 10px 0" }}>
+          Estimated usage: <strong>{selectedProducts.length}</strong> product(s) ×{" "}
+          <strong>{selectedFields.length}</strong> field(s). All drafts go to{" "}
+          <s-link href="/app/suggestions?tab=pending">AI Suggestions</s-link> for
+          your review before anything changes.
+        </p>
 
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", margin: "10px 0" }}>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
           {DEFAULT_ENRICHABLE_FIELDS.map((field) => (
             <label key={field} style={{ fontSize: "13px", display: "flex", gap: "4px", alignItems: "center" }}>
               <input
@@ -297,20 +388,17 @@ export default function BulkOptimizationPage() {
                 checked={selectedFields.includes(field)}
                 onChange={() => toggleField(field)}
               />
-              {field}
+              {formatFieldLabel(field)}
             </label>
           ))}
         </div>
 
-        <div style={{ maxHeight: "220px", overflowY: "auto", border: "1px solid #e1e3e5", borderRadius: "6px", padding: "8px", marginBottom: "10px" }}>
-          {products.length === 0 ? (
-            <s-paragraph>No products synced yet.</s-paragraph>
+        <div style={{ border: "1px solid #e1e3e5", borderRadius: "6px", padding: "8px", marginBottom: "10px" }}>
+          {pagedProducts.length === 0 ? (
+            <s-paragraph>No products imported yet.</s-paragraph>
           ) : (
-            products.map((p) => (
-              <label
-                key={p.id}
-                style={{ display: "flex", gap: "8px", padding: "4px 2px", fontSize: "13px", alignItems: "center" }}
-              >
+            pagedProducts.map((p) => (
+              <label key={p.id} style={{ display: "flex", gap: "8px", padding: "5px 2px", fontSize: "13px", alignItems: "center" }}>
                 <input
                   type="checkbox"
                   checked={selectedProducts.includes(p.id)}
@@ -318,7 +406,7 @@ export default function BulkOptimizationPage() {
                 />
                 <span>
                   {p.title}{" "}
-                  <span style={{ color: "#616161" }}>
+                  <span style={{ color: "#6b7280" }}>
                     (Score: {p.healthScore ?? "—"}, {p.openIssues} open issues)
                   </span>
                 </span>
@@ -327,65 +415,88 @@ export default function BulkOptimizationPage() {
           )}
         </div>
 
-        <s-button
-          onClick={submitBulkGenerate}
-          {...(selectedProducts.length === 0 || isJobRunning
-            ? { disabled: true }
-            : {})}
-        >
-          Generate suggestions for {selectedProducts.length} product(s)
-        </s-button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <s-button
+            onClick={submitBulkGenerate}
+            {...(selectedProducts.length === 0 || isJobRunning
+              ? { disabled: true }
+              : {})}
+          >
+            Generate suggestions for {selectedProducts.length} product(s)
+          </s-button>
+          {productTotalPages > 1 && (
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px" }}>
+              <s-button onClick={() => setProductPage((p) => Math.max(1, p - 1))} {...(productPage <= 1 ? { disabled: true } : {})}>
+                Previous
+              </s-button>
+              <span>Page {productPage} of {productTotalPages}</span>
+              <s-button onClick={() => setProductPage((p) => Math.min(productTotalPages, p + 1))} {...(productPage >= productTotalPages ? { disabled: true } : {})}>
+                Next
+              </s-button>
+            </div>
+          )}
+        </div>
       </s-section>
 
-      <s-section heading={`Step 2 — Apply Approved Changes (${approvedSuggestions.length} ready)`}>
-        <s-paragraph>
-          Only suggestions explicitly marked <strong>APPROVED</strong> or{" "}
-          <strong>EDITED_APPROVED</strong> appear here. Rejected and pending
-          items are never modified.
-        </s-paragraph>
+      <s-section heading={`Step 2 — Apply approved changes (${approvedSuggestions.length} ready)`}>
+        <p style={{ fontSize: "13px", color: "#4b5563", margin: "0 0 10px 0" }}>
+          Only items you explicitly approved appear here. You will see a
+          before/after confirmation before anything updates Shopify.
+        </p>
 
         {approvedSuggestions.length === 0 ? (
           <s-paragraph>
-            No approved suggestions ready to apply. Approve suggestions in{" "}
-            <s-link href="/app/suggestions">AI Suggestions</s-link>.
+            No approved changes waiting. Review drafts in{" "}
+            <s-link href="/app/suggestions?tab=pending">AI Suggestions</s-link>.
           </s-paragraph>
         ) : (
           <>
-            <div style={{ maxHeight: "240px", overflowY: "auto", border: "1px solid #e1e3e5", borderRadius: "6px", padding: "8px", marginBottom: "10px" }}>
-              {approvedSuggestions.map((s) => (
-                <label
-                  key={s.id}
-                  style={{ display: "flex", gap: "8px", padding: "5px 2px", fontSize: "13px", alignItems: "flex-start" }}
-                >
+            <div style={{ border: "1px solid #e1e3e5", borderRadius: "6px", padding: "8px", marginBottom: "10px" }}>
+              {pagedSuggestions.map((s) => (
+                <label key={s.id} style={{ display: "flex", gap: "8px", padding: "6px 2px", fontSize: "13px", alignItems: "flex-start" }}>
                   <input
                     type="checkbox"
                     checked={selectedSuggestions.includes(s.id)}
                     onChange={() => toggleSuggestion(s.id)}
                   />
                   <span>
-                    <strong>{s.productTitle}</strong> · {s.fieldKey} ({s.status}):{" "}
-                    <span style={{ color: "#4b5563" }}>
-                      {s.finalValue.slice(0, 90)}
-                      {s.finalValue.length > 90 ? "..." : ""}
-                    </span>
+                    <strong>{s.productTitle}</strong> · {formatFieldLabel(s.fieldKey)}{" "}
+                    <SuggestionStatusBadge status={s.status} />
+                    <div style={{ color: "#4b5563", fontSize: "12px" }}>
+                      {s.finalValue.slice(0, 100)}
+                      {s.finalValue.length > 100 ? "..." : ""}
+                    </div>
                   </span>
                 </label>
               ))}
             </div>
-            <s-button
-              variant="primary"
-              onClick={submitBulkApply}
-              {...(selectedSuggestions.length === 0 || isJobRunning
-                ? { disabled: true }
-                : {})}
-            >
-              Apply {selectedSuggestions.length} approved change(s) to Shopify
-            </s-button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              <s-button
+                variant="primary"
+                onClick={() => setConfirmApplyOpen(true)}
+                {...(selectedSuggestions.length === 0 || isJobRunning
+                  ? { disabled: true }
+                  : {})}
+              >
+                Apply {selectedSuggestions.length} approved change(s)
+              </s-button>
+              {suggestionTotalPages > 1 && (
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px" }}>
+                  <s-button onClick={() => setSuggestionPage((p) => Math.max(1, p - 1))} {...(suggestionPage <= 1 ? { disabled: true } : {})}>
+                    Previous
+                  </s-button>
+                  <span>Page {suggestionPage} of {suggestionTotalPages}</span>
+                  <s-button onClick={() => setSuggestionPage((p) => Math.min(suggestionTotalPages, p + 1))} {...(suggestionPage >= suggestionTotalPages ? { disabled: true } : {})}>
+                    Next
+                  </s-button>
+                </div>
+              )}
+            </div>
           </>
         )}
       </s-section>
 
-      <s-section heading="Recent Update Results">
+      <s-section heading="Recent update results">
         {recentHistory.length === 0 ? (
           <s-paragraph>No Shopify updates recorded yet.</s-paragraph>
         ) : (
@@ -407,10 +518,12 @@ export default function BulkOptimizationPage() {
                       {new Date(h.createdAt).toLocaleString()}
                     </td>
                     <td style={{ padding: "8px" }}>{h.productTitle}</td>
-                    <td style={{ padding: "8px" }}>{h.fieldKey}</td>
-                    <td style={{ padding: "8px" }}>{h.status}</td>
-                    <td style={{ padding: "8px", fontSize: "12px", color: "#991b1b" }}>
-                      {h.errorMessage ?? "OK"}
+                    <td style={{ padding: "8px" }}>{formatFieldLabel(h.fieldKey)}</td>
+                    <td style={{ padding: "8px" }}>
+                      <UpdateStatusBadge status={h.status} />
+                    </td>
+                    <td style={{ padding: "8px", fontSize: "12px", color: h.errorMessage ? "#991b1b" : "#4b5563" }}>
+                      {h.errorMessage ?? "Updated successfully"}
                     </td>
                   </tr>
                 ))}
@@ -419,6 +532,14 @@ export default function BulkOptimizationPage() {
           </div>
         )}
       </s-section>
+
+      <PageHelpSection
+        items={[
+          "Step 1 only creates drafts — nothing is written to Shopify yet.",
+          "Step 2 always shows a confirmation preview before pushing approved changes.",
+          "If a batch is running, you can leave this page and we will keep working.",
+        ]}
+      />
     </s-page>
   );
 }

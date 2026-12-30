@@ -13,6 +13,13 @@ export default function App() {
         />
         <Meta />
         <Links />
+        <style>{`
+          *, *::before, *::after { box-sizing: border-box; }
+          button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid #005bd3;
+            outline-offset: 2px;
+          }
+        `}</style>
       </head>
       <body>
         <Outlet />

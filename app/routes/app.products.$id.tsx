@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useRevalidator } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import db from "../db.server";
 import { requireShop } from "../services/auth.server";
@@ -10,6 +11,7 @@ import {
 } from "../services/dashboard.server";
 import { getFixActionForIssue } from "../services/issue-fix.server";
 import {
+  ConfirmModal,
   PageHelpSection,
   SeverityBadge,
   formatFieldLabel,
@@ -29,16 +31,34 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     throw new Response("Product ID is required", { status: 400 });
   }
 
-  const product = await getProductDetailForShop(shop.id, productId);
+  const [product, allShopProducts] = await Promise.all([
+    getProductDetailForShop(shop.id, productId),
+    db.product.findMany({
+      where: { shopId: shop.id, deletedAt: null },
+      orderBy: [{ healthScore: "asc" }, { title: "asc" }],
+      select: { id: true, title: true },
+    }),
+  ]);
+
   if (!product) {
     throw new Response("Product not found", { status: 404 });
   }
 
-  const pendingSuggestions = await db.aiSuggestion.findMany({
+  const idx = allShopProducts.findIndex((p) => p.id === product.id);
+  const prevProduct = idx > 0 ? allShopProducts[idx - 1] : null;
+  const nextProduct =
+    idx >= 0 && idx < allShopProducts.length - 1
+      ? allShopProducts[idx + 1]
+      : null;
+
+  const suggestions = await db.aiSuggestion.findMany({
     where: {
       shopId: shop.id,
       productId: product.id,
       status: { in: ["PENDING", "APPROVED", "EDITED_APPROVED"] },
+    },
+    include: {
+      approvalRecords: { orderBy: { decidedAt: "desc" }, take: 1 },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -48,8 +68,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     product.shopifyProductId,
   );
 
+  const url = new URL(request.url);
+  const backParams = new URLSearchParams();
+  for (const key of ["q", "filter", "severity", "page"]) {
+    const val = url.searchParams.get(key);
+    if (val) backParams.set(key, val);
+  }
+  const backQuery = backParams.toString();
+
   return {
     adminUrl,
+    prevProduct,
+    nextProduct,
+    backHref: backQuery ? `/app/products?${backQuery}` : "/app/products",
     product: {
       id: product.id,
       title: product.title,
@@ -90,10 +121,15 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           issueCode: i.issueCode,
           resolvedAt: i.resolvedAt ? i.resolvedAt.toISOString() : null,
         })),
-      suggestions: pendingSuggestions.map((s) => ({
+      suggestions: suggestions.map((s) => ({
         id: s.id,
         fieldKey: s.fieldKey,
+        originalValue: s.originalValue,
         suggestedValue: s.suggestedValue,
+        finalValue:
+          s.status === "EDITED_APPROVED" && s.approvalRecords[0]?.editedValue
+            ? s.approvalRecords[0].editedValue
+            : s.suggestedValue,
         status: s.status,
         evidenceStatus: s.evidenceStatus,
       })),
@@ -102,13 +138,31 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 };
 
 export default function ProductDetailPage() {
-  const { product, adminUrl } = useLoaderData<typeof loader>();
+  const { product, adminUrl, prevProduct, nextProduct, backHref } =
+    useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
+  const shopify = useAppBridge();
+
   const [quickFixIssue, setQuickFixIssue] = useState<QuickFixIssueItem | null>(null);
+  const [aiBatchBusy, setAiBatchBusy] = useState(false);
+  const [aiBatchError, setAiBatchError] = useState<string | null>(null);
+  const [confirmBatchApply, setConfirmBatchApply] = useState(false);
 
   const summary = formatScoreSummary(
     product.healthScore,
     product.openIssues.length,
+  );
+  const totalIssuesEver = product.resolvedIssues.length + product.openIssues.length;
+
+  const aiFixableFields = Array.from(
+    new Set(
+      product.openIssues
+        .filter((i) => i.fixAction.kind === "AI")
+        .map((i) => i.fixAction.fieldKey),
+    ),
+  );
+  const approvedSuggestions = product.suggestions.filter(
+    (s) => s.status === "APPROVED" || s.status === "EDITED_APPROVED",
   );
 
   const groups: Array<{
@@ -152,13 +206,84 @@ export default function ProductDetailPage() {
     }
   };
 
+  const handleFixAllWithAI = async () => {
+    if (aiFixableFields.length === 0) return;
+    setAiBatchBusy(true);
+    setAiBatchError(null);
+    try {
+      const fd = new FormData();
+      fd.set("intent", "generate_all_ai_for_product");
+      fd.set("productId", product.id);
+      for (const f of aiFixableFields) fd.append("fields", f);
+
+      const res = await fetch("/app/api/issue-fix", { method: "POST", body: fd });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setAiBatchError(
+          data.error ?? "We couldn't generate suggestions right now. Please try again.",
+        );
+        return;
+      }
+      shopify.toast.show(data.message ?? "AI suggestions ready for review.");
+      revalidator.revalidate();
+    } catch {
+      setAiBatchError("Network error while generating suggestions. Please try again.");
+    } finally {
+      setAiBatchBusy(false);
+    }
+  };
+
+  const handleApplyAllApproved = async () => {
+    setConfirmBatchApply(false);
+    setAiBatchBusy(true);
+    setAiBatchError(null);
+    let okCount = 0;
+    let failCount = 0;
+    try {
+      for (const s of approvedSuggestions) {
+        const fd = new FormData();
+        fd.set("intent", "apply_suggestion");
+        fd.set("suggestionId", s.id);
+        const res = await fetch("/app/api/issue-fix", { method: "POST", body: fd });
+        const data = (await res.json()) as { ok?: boolean };
+        if (res.ok && data.ok) okCount += 1;
+        else failCount += 1;
+      }
+      shopify.toast.show(
+        failCount > 0
+          ? `Applied ${okCount}, failed ${failCount}. Check AI Suggestions → Failed.`
+          : `Applied ${okCount} change${okCount === 1 ? "" : "s"} to Shopify.`,
+      );
+      revalidator.revalidate();
+    } finally {
+      setAiBatchBusy(false);
+    }
+  };
+
   return (
     <s-page heading={product.title}>
-      <s-link slot="breadcrumb-actions" href="/app/products">
+      <s-link slot="breadcrumb-actions" href={backHref}>
         Products and Issues
       </s-link>
-      {adminUrl && (
+      {aiFixableFields.length > 0 ? (
+        <s-button
+          slot="primary-action"
+          onClick={handleFixAllWithAI}
+          {...(aiBatchBusy ? { loading: true, disabled: true } : {})}
+        >
+          Fix all with AI ({aiFixableFields.length})
+        </s-button>
+      ) : adminUrl ? (
         <s-button slot="primary-action" href={adminUrl} target="_blank">
+          Open in Shopify
+        </s-button>
+      ) : null}
+      {adminUrl && aiFixableFields.length > 0 && (
+        <s-button slot="secondary-actions" href={adminUrl} target="_blank">
           Open in Shopify
         </s-button>
       )}
@@ -171,6 +296,49 @@ export default function ProductDetailPage() {
         />
       )}
 
+      {confirmBatchApply && (
+        <ConfirmModal
+          title="Confirm batch update to Shopify"
+          description={`This will apply ${approvedSuggestions.length} approved field change(s) to "${product.title}" in Shopify.`}
+          confirmLabel="Confirm & Apply"
+          onConfirm={handleApplyAllApproved}
+          onCancel={() => setConfirmBatchApply(false)}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            {approvedSuggestions.map((s) => (
+              <div key={s.id} style={{ border: "1px solid #e5e7eb", borderRadius: "6px", padding: "8px", fontSize: "12px" }}>
+                <strong>{formatFieldLabel(s.fieldKey)}</strong>
+                <div style={{ color: "#6b7280" }}>
+                  Before: {s.originalValue?.slice(0, 100) || "— (Empty)"}
+                </div>
+                <div style={{ color: "#065f46" }}>
+                  After: {s.finalValue.slice(0, 100)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </ConfirmModal>
+      )}
+
+      {/* Prev / Next navigation bar */}
+      <s-section>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <s-link href={backHref}>← Back to list</s-link>
+          <div style={{ display: "flex", gap: "8px" }}>
+            {prevProduct && (
+              <s-button href={`/app/products/${prevProduct.id}`}>
+                ← Previous product
+              </s-button>
+            )}
+            {nextProduct && (
+              <s-button href={`/app/products/${nextProduct.id}`}>
+                Next product →
+              </s-button>
+            )}
+          </div>
+        </div>
+      </s-section>
+
       <s-section heading="Product data score">
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center" }}>
           <div style={{ fontSize: "26px", fontWeight: 700, color: summary.color }}>
@@ -179,11 +347,20 @@ export default function ProductDetailPage() {
           <div>
             <div style={{ fontWeight: 600, color: summary.color }}>{summary.label}</div>
             <div style={{ fontSize: "13px", color: "#4b5563" }}>
-              {product.resolvedIssues.length} fixed · {product.openIssues.length} remaining
+              {product.resolvedIssues.length} of {totalIssuesEver} issue
+              {totalIssuesEver === 1 ? "" : "s"} fixed
             </div>
           </div>
         </div>
       </s-section>
+
+      {aiBatchError && (
+        <s-section>
+          <div style={{ background: "#fee2e2", color: "#991b1b", borderRadius: "6px", padding: "12px", fontSize: "13px" }}>
+            {aiBatchError}
+          </div>
+        </s-section>
+      )}
 
       <div id="fix-panel">
         <s-section heading={`Fix issues (${product.openIssues.length} open)`}>
@@ -291,6 +468,10 @@ export default function ProductDetailPage() {
                 <div>
                   <strong>{formatFieldLabel(s.fieldKey)}</strong>{" "}
                   <SuggestionStatusBadge status={s.status} />
+                  <div style={{ fontSize: "12px", color: "#4b5563", marginTop: "4px" }}>
+                    {s.finalValue.slice(0, 120)}
+                    {s.finalValue.length > 120 ? "..." : ""}
+                  </div>
                 </div>
                 <s-link href={`/app/suggestions?productId=${product.id}`}>
                   Review in AI Suggestions
@@ -298,6 +479,17 @@ export default function ProductDetailPage() {
               </div>
             ))}
           </div>
+          {approvedSuggestions.length > 0 && (
+            <div style={{ marginTop: "12px" }}>
+              <s-button
+                variant="primary"
+                onClick={() => setConfirmBatchApply(true)}
+                {...(aiBatchBusy ? { disabled: true } : {})}
+              >
+                Apply all approved for this product ({approvedSuggestions.length})
+              </s-button>
+            </div>
+          )}
         </s-section>
       )}
 
@@ -336,9 +528,9 @@ export default function ProductDetailPage() {
 
       <PageHelpSection
         items={[
-          "Text issues use Generate suggestion so you can review before applying to Shopify.",
-          "Unknown product facts (like material or fit) use Save and apply so AI never guesses.",
-          "Photos, categories, and variant fixes open directly in Shopify Admin.",
+          "Use Fix all with AI to draft suggestions for all text issues on this product at once.",
+          "Unknown facts (like material or fit) require manual confirmation so AI never guesses.",
+          "Use Previous / Next product to move through your catalog without going back to the list.",
         ]}
       />
     </s-page>
